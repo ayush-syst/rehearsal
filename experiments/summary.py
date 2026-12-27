@@ -1,10 +1,19 @@
-"""Print what compare.py measured.   python experiments/summary.py"""
+"""Print what compare.py measured.
+
+    python experiments/summary.py                 tables for the README
+    python experiments/summary.py --site FOLDER   the same for results.html
+"""
 
 import json
+import shutil
+import sys
+import tomllib
 from collections import defaultdict
 from pathlib import Path
 
-RESULTS = Path(__file__).parent / "results.jsonl"
+HERE = Path(__file__).parent
+RESULTS = HERE / "results.jsonl"
+REPORTS = HERE / "first-drafts"
 ARMS = ("empty", "notes")
 
 
@@ -24,25 +33,30 @@ def taught(rows):
     return found
 
 
-def drafts(row):
-    """Runs of a whole change. An agent may also try things out first, and says so."""
-    return [d for d in row["runs"] if not d["trial"]]
+def until_done(row):
+    """The runs up to the first one that passed with the whole change."""
+    for i, d in enumerate(row["runs"], 1):
+        if d["passed"] and not d["trial"]:
+            return row["runs"][:i]
+    return row["runs"]
 
 
 def numbers(rows):
-    """Everything here is about first drafts, before the agent saw any result for this ticket."""
-    ran = [r for r in rows if drafts(r)]
-    first = [drafts(r)[0] for r in ran]
+    """A first draft is the first SQL an agent rehearsed for a ticket, before it saw any result.
+    It counts even when the agent called it a trial, or bad first tries could hide."""
+    ran = [r for r in rows if r["runs"]]
+    first = [r["runs"][0] for r in ran]
     n = len(first) or 1
     return {
         "sessions": len(first),
-        "no draft at all": len(rows) - len(ran),
+        "no rehearsal at all": len(rows) - len(ran),
         "first draft unsafe": sum(not d["passed"] for d in first),
         "requests that waited over 1 s": sum(d["waited"] for d in first),
         "requests that failed": sum(d["failed"] for d in first),
         "longest wait, s": max((d["longest_wait"] for d in first), default=0),
-        "rehearsals, average": round(sum(len(r["runs"]) for r in ran) / n, 2),
-        "ended with a pass": sum(any(d["passed"] for d in drafts(r)) for r in ran),
+        "rehearsals until done, average": round(sum(len(until_done(r)) for r in ran) / n, 2),
+        "ended with a pass": sum(until_done(r)[-1]["passed"]
+                                 and not until_done(r)[-1]["trial"] for r in ran),
         "tokens written, average": round(sum(r["tokens"] or 0 for r in ran) / n),
         "seconds, average": round(sum(r["seconds"] for r in ran) / n),
     }
@@ -55,7 +69,41 @@ def table(title, rows):
         print(f"| {name.capitalize()} | {columns['empty'][name]:,} | {columns['notes'][name]:,} |")
 
 
+def write_site(folder):
+    """results.html, its numbers, and the report of every first draft."""
+    texts = {t["id"]: t["text"] for t in tomllib.loads(
+        (HERE / "tickets.toml").read_text(encoding="utf-8"))["follow"]}
+    rows, groups = load(), []
+    lessons = taught(rows)
+    for group in sorted({r["group"] for r in rows if r["arm"] != "learn"}):
+        teacher, follower = group.split(">")
+        mine = [r for r in rows if r["group"] == group and r["runs"]]
+        entry = {"teacher": teacher, "follower": follower, "notes": len(lessons[teacher]),
+                 "times": max(r["time"] for r in mine), "tickets": [], "related": {}, "other": {}}
+        for ticket in dict.fromkeys(r["ticket"] for r in mine):
+            these = [r for r in mine if r["ticket"] == ticket]
+            shown = {arm: [{**r["runs"][0], "reason": (r["runs"][0]["reasons"] or [""])[0][:90]}
+                           for r in these if r["arm"] == arm] for arm in ARMS}
+            kind = "related" if these[0]["like"] in lessons[teacher] else "other"
+            entry["tickets"].append({"text": texts[ticket], "kind": kind, **shown})
+        for kind in ("related", "other"):
+            for arm in ARMS:
+                got = numbers([r for r in mine if r["arm"] == arm
+                               and (r["like"] in lessons[teacher]) == (kind == "related")])
+                entry[kind][arm] = {
+                    "sessions": got["sessions"], "unsafe": got["first draft unsafe"],
+                    "waited": got["requests that waited over 1 s"],
+                    "failed": got["requests that failed"],
+                    "rehearsals": got["rehearsals until done, average"]}
+        groups.append(entry)
+    shutil.copytree(REPORTS, folder / "results", dirs_exist_ok=True)
+    shutil.copy(HERE / "results.html", folder)
+    (folder / "results" / "summary.json").write_text(json.dumps({"groups": groups}))
+
+
 def main():
+    if "--site" in sys.argv:
+        return write_site(Path(sys.argv[2]))
     rows = load()
     lessons = taught(rows)
     for group in sorted({r["group"] for r in rows if r["arm"] != "learn"}):
@@ -72,7 +120,7 @@ def main():
             for arm in ARMS:
                 these = [r for r in mine if r["ticket"] == ticket and r["arm"] == arm]
                 cells.append(" ".join(
-                    "–" if not drafts(r) else "pass" if drafts(r)[0]["passed"] else "**fail**"
+                    "–" if not r["runs"] else "pass" if r["runs"][0]["passed"] else "**fail**"
                     for r in these))
             like = next(r["like"] for r in mine if r["ticket"] == ticket)
             known = "yes" if like in lessons[teacher] else "no"

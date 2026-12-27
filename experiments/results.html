@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rehearsal: does a note help the next agent?</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<style>
+  main { padding: 1.75rem; }
+  h1 { font-size: 1.9rem; line-height: 1.2; max-width: 34ch; text-wrap: balance; }
+  .lead { max-width: 68ch; margin-top: .7rem; }
+  h2 { font-size: 1.25rem; margin: 2.5rem 0 .3rem; }
+  .totals { display: grid; grid-template-columns: minmax(12rem, 22rem) repeat(2, minmax(8rem, 14rem)); margin-top: 1rem; }
+  .totals > * { padding: .45rem .5rem; border-bottom: 1px solid var(--rule); }
+  .totals .head { color: var(--quiet); }
+  .totals b { font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .ticket { display: grid; grid-template-columns: 17rem 1fr 1fr; gap: 1.25rem; padding: 1.1rem 0; border-bottom: 1px solid var(--rule); align-items: start; }
+  .ticket.head { color: var(--quiet); padding-bottom: .4rem; }
+  .ticket p { line-height: 1.4; }
+  .tries { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+  .tries figure { background: var(--sheet); border-radius: 4px; padding: .5rem; }
+  .tries canvas { height: 6.5rem; }
+  .tries figcaption { font-size: .8rem; line-height: 1.3; min-height: 2.6em; }
+  @media (max-width: 60rem) { .ticket { grid-template-columns: 1fr; } .ticket.head { display: none; } .tries::before { grid-column: 1 / -1; content: attr(data-arm); color: var(--quiet); } }
+</style>
+</head>
+<body>
+<header>
+  <a class="name" href="index.html">Rehearsal</a>
+  <nav><a href="index.html">Changes</a></nav>
+</header>
+<main></main>
+<script type="module">
+import { Picture } from "./picture.js";
+const { groups } = await (await fetch("results/summary.json")).json();
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const names = { "claude-code": "Claude Code", opencode: "OpenCode" };
+const main = document.querySelector("main");
+
+function said(d) {
+  const parts = [];
+  if (d.waited) parts.push(`${d.waited} waited, up to ${d.longest_wait} s`);
+  if (d.failed) parts.push(`${d.failed} failed`);
+  return d.passed ? "Passed" : parts.join(", ") || d.reason;
+}
+
+for (const g of groups) {
+  const [teacher, follower] = [names[g.teacher], names[g.follower]];
+  main.append(el("h1", { textContent: `${follower}, before and after reading ${teacher}'s notes` }),
+    el("p", { className: "lead", textContent: `${teacher} worked on six tickets and left ${g.notes} notes, which a person approved. ${follower} then got eight other tickets, ${g.times} times each with an empty memory and ${g.times} times with those notes. These are its first drafts, before it had seen any result.` }));
+  for (const [title, kind] of [["Tickets that touch something the first agent got wrong", "related"], ["Other tickets, where no note applies", "other"]]) {
+    const t = g[kind];
+    main.append(el("h2", { textContent: title }));
+    const grid = el("div", { className: "totals" }, el("span"), el("span", { className: "head", textContent: "Empty memory" }), el("span", { className: "head", textContent: "With notes" }));
+    for (const [label, key] of [["First drafts that would have hurt the shop", "unsafe"], ["Customer requests kept waiting over 1 s", "waited"], ["Customer requests that failed", "failed"], ["Rehearsals for each ticket", "rehearsals"]]) {
+      grid.append(el("span", { textContent: label }));
+      for (const arm of ["empty", "notes"]) grid.append(el("span", {}, el("b", { textContent: t[arm][key].toLocaleString("en") }), key === "unsafe" ? ` of ${t[arm].sessions}` : ""));
+    }
+    main.append(grid, el("div", { className: "ticket head" }, el("span", { textContent: "Ticket" }), el("span", { textContent: "Empty memory" }), el("span", { textContent: "With notes" })));
+    for (const ticket of g.tickets.filter((x) => x.kind === kind)) {
+      const row = el("div", { className: "ticket" }, el("p", { textContent: ticket.text }));
+      for (const [arm, label] of [["empty", "Empty memory"], ["notes", "With notes"]]) {
+        const tries = el("div", { className: "tries" });
+        tries.dataset.arm = label;
+        for (const d of ticket[arm]) {
+          const fig = el("figure", {}, el("canvas", { role: "img", ariaLabel: said(d) }), el("figcaption", {}, el("span", { className: `mark ${d.passed ? "yes" : "no"}`, textContent: d.passed ? "✓" : "✕" }), said(d)));
+          tries.append(fig);
+          fetch(`results/${d.id}.json`).then((r) => r.json()).then((run) => new Picture(fig, run, { small: true }));
+        }
+        row.append(tries);
+      }
+      main.append(row);
+    }
+  }
+}
+</script>
+</body>
+</html>

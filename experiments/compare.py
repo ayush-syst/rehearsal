@@ -26,6 +26,7 @@ from rehearsal.config import Config
 
 HERE = Path(__file__).parent
 RESULTS = HERE / "results.jsonl"
+REPORTS = HERE / "first-drafts"
 DOCUMENT = HERE.parent / "examples" / "corner-shop" / "docs" / "about-the-shop.md"
 PORTS = {"empty": 8811, "notes": 8812}
 
@@ -110,6 +111,15 @@ def tokens(agent, output):
         return None
 
 
+def keep_first_draft(path):
+    """The parts of a report that results.html draws."""
+    report = json.loads(path.read_text())
+    kept = {k: report[k] for k in ("id", "sql", "why", "limits", "change_end", "verdict")}
+    kept["requests"] = [[r[0], r[1], None, bool(r[3])] for r in report["requests"]]
+    REPORTS.mkdir(exist_ok=True)
+    (REPORTS / path.name).write_text(json.dumps(kept, separators=(",", ":")))
+
+
 async def session(server, agent, model, ticket, work, **labels):
     folder = work / labels["arm"]
     folder.mkdir(parents=True, exist_ok=True)
@@ -137,6 +147,8 @@ async def session(server, agent, model, ticket, work, **labels):
         == "brief", "notes_shown": sorted({n for e in new if e["kind"] == "brief"
                                            for n in e["notes"]}), "runs": runs,
     }
+    if runs:
+        keep_first_draft(server.data / "runs" / f"{runs[0]['id']}.json")
     if not runs:
         result["problem"] = (err or out)[-300:].decode(errors="replace")
     with RESULTS.open("a", encoding="utf-8") as f:

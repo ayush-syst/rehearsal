@@ -1,0 +1,32 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: [site/**]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: rehearsal
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5544:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Start Meko
+        run: |
+          curl -fsSL https://mekodata.ai/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh --no-service --non-interactive
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/meko" start
+          timeout 180 sh -c 'until "$HOME/.local/bin/meko" status | grep -q "Context engine *ready"; do sleep 2; done'
+      - run: uv run ruff check .
+      - run: uv run pytest
