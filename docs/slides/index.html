@@ -103,7 +103,7 @@
 
 <section class="results">
   <h1 id="results-title"></h1>
-  <table><thead><tr><th>First drafts, before any feedback</th><th>Empty memory</th><th>With notes</th></tr></thead><tbody id="results"></tbody></table>
+  <table><thead><tr><th>First tries, before any feedback</th><th>Empty memory</th><th>With notes</th></tr></thead><tbody id="results"></tbody></table>
   <p class="quiet" id="results-how" style="margin-top:.3in"></p>
 </section>
 
@@ -146,12 +146,12 @@ const names = { "claude-code": "Claude Code", opencode: "OpenCode" };
 const { groups: [g] } = await get("../../site/results/summary.json");
 const { empty, notes } = g.related;
 $("#results-title").textContent = story.results_title;
-for (const [label, key] of [["Unsafe first drafts", "unsafe"], ["Customer requests kept waiting over 1 s", "waited"], ["Customer requests that failed", "failed"], ["Rehearsals until the change was done", "rehearsals"]]) {
+for (const [label, key] of [["First tries that failed their rehearsal", "unsafe"], ["Customer requests kept waiting over 1 s", "waited"], ["Customer requests that failed", "failed"], ["Rehearsals until the change was done", "rehearsals"]]) {
   const row = document.createElement("tr");
   row.innerHTML = `<td>${label}</td>` + [empty, notes].map((a) => `<td><b>${a[key].toLocaleString("en")}</b>${key === "unsafe" ? ` of ${a.sessions}` : ""}</td>`).join("");
   $("#results").append(row);
 }
-$("#results-how").textContent = `${names[g.teacher]} learned from six tickets. ${names[g.follower]} got ${g.tickets.filter((t) => t.kind === "related").length} different tickets that touch the same weak spots, ${g.times} times in each column, with the same prompt and tools. On ${g.tickets.filter((t) => t.kind === "other").length} unrelated tickets, unsafe first drafts were ${g.other.empty.unsafe} of ${g.other.empty.sessions} without notes and ${g.other.notes.unsafe} of ${g.other.notes.sessions} with them. Every session is in the repository.`;
+$("#results-how").textContent = `${names[g.teacher]} learned from six tickets. ${names[g.follower]} got ${g.tickets.filter((t) => t.kind === "related").length} different tickets that touch the same weak spots, ${g.times} times in each column, with the same prompt and tools. On ${g.tickets.filter((t) => t.kind === "other").length} other tickets, failed first tries were ${g.other.empty.unsafe} of ${g.other.empty.sessions} without notes and ${g.other.notes.unsafe} of ${g.other.notes.sessions} with them. Every session is in the repository.`;
 document.body.dataset.ready = "yes";
 </script>
 </body>

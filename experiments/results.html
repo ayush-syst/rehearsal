@@ -48,12 +48,12 @@ function said(d) {
 for (const g of groups) {
   const [teacher, follower] = [names[g.teacher], names[g.follower]];
   main.append(el("h1", { textContent: `${follower}, before and after reading ${teacher}'s notes` }),
-    el("p", { className: "lead", textContent: `${teacher} worked on six tickets and left ${g.notes} notes, which a person approved. ${follower} then got eight other tickets, ${g.times} times each with an empty memory and ${g.times} times with those notes. These are its first drafts, before it had seen any result.` }));
+    el("p", { className: "lead", textContent: `${teacher} worked on six tickets and left ${g.notes} notes, which a person approved. ${follower} then got eight other tickets, ${g.times} times each with an empty memory and ${g.times} times with those notes. These are its first tries, before it had seen any result. A try can also fail without hurting a customer, for example with an SQL error.` }));
   for (const [title, kind] of [["Tickets that touch something the first agent got wrong", "related"], ["Other tickets, where no note applies", "other"]]) {
     const t = g[kind];
     main.append(el("h2", { textContent: title }));
     const grid = el("div", { className: "totals" }, el("span"), el("span", { className: "head", textContent: "Empty memory" }), el("span", { className: "head", textContent: "With notes" }));
-    for (const [label, key] of [["First drafts that would have hurt the shop", "unsafe"], ["Customer requests kept waiting over 1 s", "waited"], ["Customer requests that failed", "failed"], ["Rehearsals for each ticket", "rehearsals"]]) {
+    for (const [label, key] of [["First tries that failed their rehearsal", "unsafe"], ["Customer requests kept waiting over 1 s", "waited"], ["Customer requests that failed", "failed"], ["Rehearsals for each ticket", "rehearsals"]]) {
       grid.append(el("span", { textContent: label }));
       for (const arm of ["empty", "notes"]) grid.append(el("span", {}, el("b", { textContent: t[arm][key].toLocaleString("en") }), key === "unsafe" ? ` of ${t[arm].sessions}` : ""));
     }

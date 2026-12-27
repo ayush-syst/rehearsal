@@ -50,9 +50,9 @@ def numbers(rows):
     return {
         "sessions": len(first),
         "no rehearsal at all": len(rows) - len(ran),
-        "first draft unsafe": sum(not d["passed"] for d in first),
-        "requests that waited over 1 s": sum(d["waited"] for d in first),
-        "requests that failed": sum(d["failed"] for d in first),
+        "first try failed its rehearsal": sum(not d["passed"] for d in first),
+        "customer requests that waited over 1 s, first tries": sum(d["waited"] for d in first),
+        "customer requests that failed, first tries": sum(d["failed"] for d in first),
         "longest wait, s": max((d["longest_wait"] for d in first), default=0),
         "rehearsals until done, average": round(sum(len(until_done(r)) for r in ran) / n, 2),
         "ended with a pass": sum(until_done(r)[-1]["passed"]
@@ -91,9 +91,9 @@ def write_site(folder):
                 got = numbers([r for r in mine if r["arm"] == arm
                                and (r["like"] in lessons[teacher]) == (kind == "related")])
                 entry[kind][arm] = {
-                    "sessions": got["sessions"], "unsafe": got["first draft unsafe"],
-                    "waited": got["requests that waited over 1 s"],
-                    "failed": got["requests that failed"],
+                    "sessions": got["sessions"], "unsafe": got["first try failed its rehearsal"],
+                    "waited": got["customer requests that waited over 1 s, first tries"],
+                    "failed": got["customer requests that failed, first tries"],
                     "rehearsals": got["rehearsals until done, average"]}
         groups.append(entry)
     shutil.copytree(REPORTS, folder / "results", dirs_exist_ok=True)
@@ -113,7 +113,7 @@ def main():
         print(f"\n## {teacher} learns, {follower} follows")
         table("Tickets near something the first agent got wrong", related)
         table("Other tickets", [r for r in mine if r not in related])
-        print("\n| Ticket | Note existed | First drafts, empty memory | First drafts, with notes |")
+        print("\n| Ticket | Note existed | First tries, empty memory | First tries, with notes |")
         print("|---|---|---|---|")
         for ticket in dict.fromkeys(r["ticket"] for r in mine):
             cells = []
