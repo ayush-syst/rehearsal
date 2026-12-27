@@ -41,15 +41,16 @@ class Service:
     async def brief(self, agent, task, tables=()):
         tables = list(tables)
         notes, passages, memory = [], [], "on"
-        change = uuid.uuid4().hex
+        change, trace = uuid.uuid4().hex, None
         try:
             change = await self.memory.start_change(agent, task)
+            trace = self.memory.trace_url(change)
             question = f"{task}. Tables: {', '.join(tables)}" if tables else task
             notes, passages = await self.memory.look_up(agent, change, question)
         except MekoError:
             memory = "off"
         self._write("brief", change=change, agent=agent, task=task, tables=tables,
-                    notes=[n["id"] for n in notes])
+                    notes=[n["id"] for n in notes], trace=trace)
         return {"change": change, "notes": notes, "documents": passages, "memory": memory}
 
     async def rehearse(self, agent, change, sql, why="", drops=()):

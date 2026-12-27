@@ -187,10 +187,10 @@ function draftView(run, title) {
 function changes() {
   const all = new Map();
   for (const e of journal) {
-    if (!all.has(e.change)) all.set(e.change, { id: e.change, agent: e.agent, task: e.task || "Untitled change", runs: [], told: [], released: false });
+    if (!all.has(e.change)) all.set(e.change, { id: e.change, agent: e.agent, task: e.task || "Untitled change", runs: [], told: [], trace: null, released: false });
     const c = all.get(e.change);
     if (e.kind === "run") c.runs.push(e);
-    if (e.kind === "brief") c.told = e.notes;
+    if (e.kind === "brief") Object.assign(c, { told: e.notes, trace: e.trace });
     if (e.kind === "release") c.released = e.released;
   }
   return [...all.values()].filter((c) => c.runs.length || c.id === liveId).reverse();
@@ -209,8 +209,12 @@ function drawList(all) {
 async function drawChange(change) {
   const runs = await Promise.all(change.runs.map((r) => get(`api/runs/${r.run}`)));
   if (chosen !== change.id) return;
-  const page = $("#change");
-  page.replaceChildren(el("h1", { textContent: change.task }), el("p", { className: "by", textContent: change.agent }));
+  const page = $("#change"), by = el("p", { className: "by" }, change.agent);
+  // Meko runs next to the server, so the link is of no use to someone reading a published copy.
+  if (change.trace && ["localhost", "127.0.0.1"].includes(location.hostname)) {
+    by.append(" · ", el("a", { href: change.trace, target: "_blank", textContent: "What it looked up, in Meko" }));
+  }
+  page.replaceChildren(el("h1", { textContent: change.task }), by);
   if (change.told.length) {
     const { approved } = await get("api/notes").catch(() => ({ approved: [] }));
     const shown = approved.filter((n) => change.told.includes(n.id));
@@ -280,6 +284,10 @@ let livePart = null;
 async function followLive() {
   const run = await get("api/live").catch(() => null);
   const state = $("#state");
+  if (run?.recorded) {
+    state.textContent = "A recording of real runs. Press Play.";
+    return;
+  }
   state.textContent = run ? `${run.agent} is rehearsing a change now` : "";
   state.classList.toggle("live", !!run);
   if (run) {
@@ -306,5 +314,5 @@ for (const button of document.querySelectorAll("nav button")) {
   };
 }
 await Promise.all([refresh(), drawNotes()]);
-setInterval(() => refresh().catch(() => {}), 4000);
 followLive();
+setInterval(() => $("#state").textContent.startsWith("A recording") || refresh().catch(() => {}), 4000);

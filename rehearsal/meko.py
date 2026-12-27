@@ -77,6 +77,12 @@ class Meko:
         made = await self.call("conversation_create", title=task[:120], agent_id=agent)
         return made["id"]
 
+    def trace_url(self, change):
+        """Meko's page for this change, with what was looked up before each draft. The Meko on
+        this computer has one we can link to."""
+        if self.url == LOCAL:
+            return LOCAL.replace("/mcp", f"/datapacks/{self.datapack_id}/conversations/{change}")
+
     async def look_up(self, agent, change, question):
         """What the team knows about this: approved notes, and passages from its documents."""
         found = await self.call("context_search", query=question, conversation_id=change,

@@ -26,7 +26,7 @@ from rehearsal.config import Config
 
 HERE = Path(__file__).parent
 RESULTS = HERE / "results.jsonl"
-DOCUMENT = HERE.parent / "docs" / "shop" / "about-the-shop.md"
+DOCUMENT = HERE.parent / "examples" / "corner-shop" / "docs" / "about-the-shop.md"
 PORTS = {"empty": 8811, "notes": 8812}
 
 PROMPT = """Ticket: {text}
@@ -130,7 +130,7 @@ async def session(server, agent, model, ticket, work, **labels):
     runs = [{"id": e["run"], "passed": e["passed"], "reasons": e["reasons"], **e["customers"]}
             for e in new if e["kind"] == "run"]
     result = {
-        **labels, "ticket": ticket["id"], "related": ticket.get("related"), "agent": agent,
+        **labels, "ticket": ticket["id"], "like": ticket.get("like"), "agent": agent,
         "model": model, "seconds": round(time.time() - started), "tokens":
         tokens(agent, out.decode(errors="replace")), "asked_first": bool(new) and new[0]["kind"]
         == "brief", "notes_shown": sorted({n for e in new if e["kind"] == "brief"

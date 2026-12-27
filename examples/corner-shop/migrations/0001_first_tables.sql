@@ -1,0 +1,1 @@
+-- The tables in schema.sql, from January 2019.
