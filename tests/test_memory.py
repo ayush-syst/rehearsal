@@ -142,6 +142,7 @@ async def test_m10_a_trial_is_never_remembered_or_merged(service):
     await service.rehearse("agent-one", change, BAD, "")
     tried = await service.rehearse("agent-one", change, GOOD, "Does this part work?", trial=True)
     assert tried["passed"] and tried["note"] is None
+    assert "does not count" in tried["next"]
     with pytest.raises(NotAllowed, match="not been rehearsed"):
         service.check(GOOD)
     assert (await service.rehearse("agent-one", change, GOOD, ""))["note"]

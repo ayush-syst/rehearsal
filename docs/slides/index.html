@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rehearsal, slides</title>
+<link rel="stylesheet" href="../../rehearsal/web/style.css">
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  :root { color-scheme: light; --page: #fff; }
+  body { background: #777; }
+  section {
+    width: 13.333in; height: 7.5in; padding: .75in .85in; background: #fff; position: relative;
+    margin: 0 auto 12px; overflow: hidden; break-after: page; display: flex; flex-direction: column;
+    font-size: 21px; line-height: 1.42;
+  }
+  @media print { body { background: none; } section { margin: 0; } }
+  .dark { background: #101312; color: #eef1ee; color-scheme: dark; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 650; max-width: 26ch; text-wrap: balance; }
+  .dark h1 { font-size: 74px; }
+  section > .foot { position: absolute; right: .85in; bottom: .4in; color: var(--quiet); font-size: 14px; }
+  .quiet { color: var(--quiet); }
+  .grow { flex: 1; min-height: 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: .55in; margin-top: .35in; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5in; margin-top: .55in; }
+  .big { font-size: 62px; line-height: 1; font-weight: 650; display: block; margin-bottom: .12in; font-variant-numeric: tabular-nums; }
+  canvas { height: 3.7in; }
+  .plain canvas { height: 4.5in; }
+  figure p { font-weight: 650; font-size: 24px; }
+  ol.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3in; margin-top: .6in; counter-reset: s; }
+  ol.steps li::before { counter-increment: s; content: counter(s); font-size: 46px; font-weight: 650; line-height: 1; color: var(--waited); display: block; margin-bottom: .12in; }
+  ol.steps b { display: block; font-size: 24px; margin-bottom: .05in; }
+  table { font-size: 20px; margin-top: .4in; }
+  th, td { padding: .11in .1in; font-size: inherit; }
+  td:not(:first-child) { font-variant-numeric: tabular-nums; }
+  .words td { text-align: left; vertical-align: top; }
+  .words td:first-child { font-weight: 650; width: 3in; }
+  .results td b { font-size: 34px; }
+  pre { background: #eef0ec; padding: .18in .22in; border-radius: 6px; font-size: 16px; }
+  .notes { display: block; }
+  .src { font-size: 14px; }
+</style>
+</head>
+<body>
+
+<section class="dark">
+  <div class="grow"></div>
+  <h1>Rehearsal</h1>
+  <p style="font-size:32px;margin-top:.15in">Linters know Postgres. Rehearsal knows your database.</p>
+  <p class="quiet" style="margin-top:.5in">ContextCon, theme 01: One Memory, Every Coding Agent</p>
+</section>
+
+<section>
+  <h1>Agents learn each database's traps by falling into them</h1>
+  <div class="three">
+    <p><span class="big">14 ms</span> A column change in the test database, with 40 rows. The same change took <b>19 minutes</b> in production, with 14 million.</p>
+    <p><span class="big">15 s</span> GoCardless's API was down because one <code>ALTER TABLE</code> stood waiting for a lock and everyone else had to wait behind it.</p>
+    <p><span class="big">9 s</span> A coding agent needed that long to delete PocketOS's production database.</p>
+  </div>
+  <p style="margin-top:.55in;max-width:44ch;font-size:25px">Each team finds these out alone, once per tool. The next agent starts from zero.</p>
+  <p class="quiet src foot">hackernoon.com · gocardless.com/blog · ia.acs.org.au</p>
+</section>
+
+<section class="plain">
+  <h1>One added column, tried twice on a full copy</h1>
+  <div class="two">
+    <figure><p id="bad-said"></p><canvas id="bad"></canvas></figure>
+    <figure><p id="good-said"></p><canvas id="good"></canvas></figure>
+  </div>
+  <p class="quiet" style="margin-top:.15in">Each line is one customer request, from sent to answered. On the left they wait behind an <code>ALTER TABLE</code>, which itself waits behind a warehouse report.</p>
+</section>
+
+<section>
+  <h1>Practise, learn, approve, share</h1>
+  <ol class="steps">
+    <li><b>Brief</b> The agent asks what is known about these tables.</li>
+    <li><b>Rehearse</b> Its SQL runs on a full copy while customers shop.</li>
+    <li><b>Learn</b> A failed draft and the one that passed become a note. The numbers come from the runs.</li>
+    <li><b>Approve</b> A person says yes or no. Agents have no tool for it.</li>
+    <li><b>Release</b> Only the exact SQL that passed can be merged and released.</li>
+  </ol>
+  <p style="margin-top:.65in;max-width:60ch">Claude Code and OpenCode connect to the same Rehearsal server over MCP. Both work from one Meko datapack, each under its own name.</p>
+</section>
+
+<section>
+  <h1>Meko holds everything the agents know</h1>
+  <table class="words"><tbody>
+    <tr><td>Conversations</td><td>One for each change. Every draft is a turn with the agent's reasoning and what happened</td></tr>
+    <tr><td>Memory</td><td>Notes that wait for a person</td></tr>
+    <tr><td>Collective memory</td><td>Approved notes. Every agent gets these</td></tr>
+    <tr><td>Knowledge base</td><td>The team's own documents about the shop</td></tr>
+    <tr><td>Artifacts</td><td>The full report of every run, under its hash</td></tr>
+    <tr><td>Decision traces</td><td>Which notes an agent was shown before it wrote each draft</td></tr>
+  </tbody></table>
+</section>
+
+<section>
+  <h1>What one agent learned, the other one used</h1>
+  <div class="two">
+    <div><p class="quiet">Claude Code, ticket: gift notes</p><pre id="lesson" style="margin-top:.15in"></pre></div>
+    <div><p class="quiet">OpenCode, ticket: delivery window. Its first draft, after the brief</p><pre id="used" style="margin-top:.15in"></pre><p id="used-said" style="margin-top:.2in;font-weight:650;font-size:24px"></p></div>
+  </div>
+</section>
+
+<section class="results">
+  <h1 id="results-title"></h1>
+  <table><thead><tr><th>First drafts, before any feedback</th><th>Empty memory</th><th>With notes</th></tr></thead><tbody id="results"></tbody></table>
+  <p class="quiet" id="results-how" style="margin-top:.3in"></p>
+</section>
+
+<section>
+  <h1>Built so that a wrong lesson does not spread</h1>
+  <div class="two">
+    <p><b>Notes are measured.</b> The model does not write them. Waiting times, errors and SQL come from the two runs.</p>
+    <p><b>A person decides.</b> Approval needs a key that only the reviewer has.</p>
+    <p><b>The copy is a cage.</b> A rehearsed change cannot drop the real database, make roles or change settings outside it.</p>
+    <p><b>Every line of the spec has a test.</b> They run against a real Postgres and a real Meko.</p>
+  </div>
+  <p style="margin-top:.55in;max-width:62ch"><b>Limits.</b> The customers are simulated. A laptop shows who blocks whom, not exact production timings. A full copy needs the disk space.</p>
+</section>
+
+<section class="dark">
+  <div class="grow"></div>
+  <h1 style="font-size:52px">The next agent should not start from zero.</h1>
+  <p style="margin-top:.4in;font-size:25px">Demo: ayush-syst.github.io/rehearsal<br>Code: github.com/ayush-syst/rehearsal</p>
+</section>
+
+<script type="module">
+import { Picture } from "../../rehearsal/web/picture.js";
+const get = async (p) => (await fetch(p)).json();
+const $ = (q) => document.querySelector(q);
+const story = await get("story.json");
+const draw = async (id, said, run) => {
+  const r = await get(`../../site/api/runs/${run}`), c = r.verdict.customers;
+  $(said).textContent = c.waited ? `${c.waited} requests waited, up to ${c.longest_wait} s` : "Nobody waited";
+  new Picture($(id).parentElement, r);
+  return r;
+};
+await draw("#bad", "#bad-said", story.failed);
+await draw("#good", "#good-said", story.passed);
+$("#lesson").textContent = story.note;
+const used = await get(`../../site/api/runs/${story.used}`);
+$("#used").textContent = used.sql;
+$("#used-said").textContent = used.verdict.passed ? "Passed the first time. No customer noticed." : used.verdict.reasons[0].text;
+
+const names = { "claude-code": "Claude Code", opencode: "OpenCode" };
+const { groups: [g] } = await get("../../site/results/summary.json");
+const { empty, notes } = g.related;
+$("#results-title").textContent = story.results_title;
+for (const [label, key] of [["Unsafe first drafts", "unsafe"], ["Customer requests kept waiting over 1 s", "waited"], ["Customer requests that failed", "failed"], ["Rehearsals until the change was done", "rehearsals"]]) {
+  const row = document.createElement("tr");
+  row.innerHTML = `<td>${label}</td>` + [empty, notes].map((a) => `<td><b>${a[key].toLocaleString("en")}</b>${key === "unsafe" ? ` of ${a.sessions}` : ""}</td>`).join("");
+  $("#results").append(row);
+}
+$("#results-how").textContent = `${names[g.teacher]} learned from six tickets. ${names[g.follower]} got ${g.tickets.filter((t) => t.kind === "related").length} different tickets that touch the same weak spots, ${g.times} times in each column, with the same prompt and tools. On ${g.tickets.filter((t) => t.kind === "other").length} unrelated tickets, unsafe first drafts were ${g.other.empty.unsafe} of ${g.other.empty.sessions} without notes and ${g.other.notes.unsafe} of ${g.other.notes.sessions} with them. Every session is in the repository.`;
+document.body.dataset.ready = "yes";
+</script>
+</body>
+</html>

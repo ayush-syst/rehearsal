@@ -12,6 +12,15 @@ from .rehearse import apply_change, rehearse, report_bytes, sql_hash
 from .traffic import stopwatch
 
 
+NEXT = {
+    (True, False): "Done. Hand over this exact SQL.",
+    (True, True): "This was a trial, so it does not count. Rehearse the whole change with trial "
+                  "set to false, also if this already was the whole change.",
+    (False, False): "Change the SQL and rehearse it again.",
+    (False, True): "Change the SQL and rehearse it again.",
+}
+
+
 class NotAllowed(Exception):
     pass
 
@@ -94,7 +103,7 @@ class Service:
                     customers=verdict["customers"], note=bool(note))
         return {"run": report["id"], "passed": verdict["passed"], "reasons": reasons,
                 "customers": verdict["customers"], "saved": saved, "artifact": artifact,
-                "note": note}
+                "note": note, "next": NEXT[verdict["passed"], trial]}
 
     async def release(self, sql):
         async with turn(self.cfg):
