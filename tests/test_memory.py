@@ -1,5 +1,6 @@
 """M1 to M8 in SPEC.md, against a real Meko. The runs are canned so these stay quick."""
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -121,3 +122,16 @@ async def test_m8_without_meko_the_verdict_still_comes(tmp_path):
     assert brief["memory"] == "off" and brief["notes"] == []
     result = await service.rehearse("agent-one", brief["change"], BAD, "")
     assert not result["passed"] and result["saved"] is False
+
+
+async def test_documents_come_back_in_a_brief(service, meko, tmp_path):
+    doc = tmp_path / "about.md"
+    doc.write_text("# Parcels\n\nThe table parcels is filled by the courier every night at two.\n")
+    await meko.add_document(doc)
+    for _ in range(40):
+        brief = await service.brief("agent-one", "Who fills the parcels table?", ["parcels"])
+        if brief["documents"]:
+            break
+        await asyncio.sleep(0.5)
+    assert "every night at two" in brief["documents"][0]
+    assert brief["notes"] == []

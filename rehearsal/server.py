@@ -41,7 +41,7 @@ def agent_name(ctx):
 
 
 def build(service):
-    server = MCPServer("rehearsal", instructions=INSTRUCTIONS)
+    server = MCPServer("rehearsal", instructions=INSTRUCTIONS, log_level="WARNING")
 
     @server.tool()
     async def brief(task: str, ctx: Context, tables: list[str] | None = None) -> dict[str, Any]:

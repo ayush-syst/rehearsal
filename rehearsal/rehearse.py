@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 import psycopg
 
 from . import sql as sqltext
-from .copies import fresh_copy
+from .copies import fresh_copy, turn
 from .traffic import Customers, stopwatch, warehouse_report
 from .verdict import judge
 from .watch import Watcher
@@ -109,9 +109,9 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
         "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "limits": {"longest_ok_wait": cfg.longest_ok_wait, "rate": cfg.requests_per_second},
     }
-    async with fresh_copy(cfg) as name:
-        as_change = cfg.dsn(name, cfg.pg_role, "change")
-        # The checks do not use the shop's role: a change may alter that role's settings.
+    async with turn(cfg), fresh_copy(cfg) as name:
+        as_change = cfg.dsn(name, cfg.practice_role, "change")
+        # The checks run as admin, because a change may alter the settings of its own role.
         as_admin = cfg.dsn(name)
         [(orders, customers)] = await _fetch(as_admin, FACTS)
         before = await _fetch(as_admin, COLUMNS)
@@ -120,7 +120,7 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
         clock = stopwatch()
         watcher = Watcher(cfg.dsn(name, app="watcher"), clock)
         people = Customers(
-            cfg.dsn(name, cfg.pg_role, "customer"),
+            cfg.dsn(name, cfg.practice_role, "customer"),
             cfg.requests_per_second, cfg.connections, clock, orders, customers,
         )
         async with people:
@@ -130,7 +130,7 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
             shopping = asyncio.create_task(people.shop())
             await asyncio.sleep(cfg.warm_up / 2)
             reporting = asyncio.create_task(
-                warehouse_report(cfg.dsn(name, cfg.pg_role, "report"), cfg.report_seconds)
+                warehouse_report(cfg.dsn(name, cfg.practice_role, "report"), cfg.report_seconds)
             )
             await asyncio.sleep(cfg.warm_up / 2)
             report["change_start"] = round(clock(), 3)

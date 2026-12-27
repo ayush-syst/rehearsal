@@ -1,11 +1,11 @@
 """What agents and the reviewer can do. The MCP tools and the web page both go through here."""
 
-import asyncio
 import json
 import secrets
 import uuid
 from datetime import UTC, datetime
 
+from .copies import turn
 from .meko import MekoError
 from .notes import write_note
 from .rehearse import apply_change, rehearse, report_bytes, sql_hash
@@ -20,8 +20,6 @@ class Service:
     def __init__(self, cfg, memory, run=rehearse):
         self.cfg, self.memory, self.run = cfg, memory, run
         self.reviewer_key = secrets.token_urlsafe(16)
-        # Two runs at once would slow each other down and spoil the timings.
-        self.one_at_a_time = asyncio.Lock()
         self.live = None
         (cfg.data_dir / "runs").mkdir(parents=True, exist_ok=True)
         self.journal_file = cfg.data_dir / "journal.jsonl"
@@ -58,12 +56,11 @@ class Service:
         mine = [e for e in self.journal() if e.get("change") == change]
         start = next((e for e in mine if e["kind"] == "brief"), {"task": "", "tables": []})
 
-        async with self.one_at_a_time:
-            try:
-                report = await self.run(self.cfg, sql, task=start["task"], agent=agent,
-                                        expected_drops=drops, on_start=self._watch)
-            finally:
-                self.live = None
+        try:
+            report = await self.run(self.cfg, sql, task=start["task"], agent=agent,
+                                    expected_drops=drops, on_start=self._watch)
+        finally:
+            self.live = None
         report |= {"change": change, "why": why}
         body = report_bytes(report)
         (self.cfg.data_dir / "runs" / f"{report['id']}.json").write_bytes(body)
@@ -99,7 +96,7 @@ class Service:
         self.live = (report, people, clock)
 
     async def release(self, agent, change, sql):
-        async with self.one_at_a_time:
+        async with turn(self.cfg):
             self._check_rehearsed(sql_hash(sql))
             log = await self._apply(self.cfg.database, sql)
             error = next((s["error"] for s in log if s.get("error")), None)

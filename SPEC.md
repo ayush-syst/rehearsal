@@ -16,7 +16,7 @@ Why it is built this way is in [docs/design.md](docs/design.md).
   also when the change fails.
 - **R7** A change that never finishes is stopped at the time limit.
 - **R8** A change cannot reach outside its copy. It cannot drop the real database, make
-  roles, run programs, or leave settings behind.
+  roles, run programs, act as the shop's own role, or leave settings behind.
 - **R9** A failed `create index concurrently` is reported as a broken index.
 - **R10** A script that opens a transaction and never commits it fails.
 
@@ -31,6 +31,7 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **M5** A rejected note is deleted and never shown.
 - **M6** Every report is stored, and its hash matches the stored bytes.
 - **M7** Every draft is a turn in the change's conversation, with the agent's reasoning.
+- **M9** Documents the team uploads come back in a brief, apart from the notes.
 - **M8** If Meko is down, a rehearsal still gives its verdict and says nothing was saved.
 
 ## Releasing

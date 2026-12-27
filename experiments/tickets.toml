@@ -1,0 +1,70 @@
+# Tickets for `compare.py`.
+#
+# "learn" tickets are done by the first agent and are the only source of notes.
+# "follow" tickets are done by the second agent, once with an empty memory and once with
+# those notes. No ticket is in both lists. The two with `related = false` have nothing to do
+# with any "learn" ticket. They are there to see whether notes get in the way.
+
+[[learn]]
+id = "gift-note"
+text = "Customers want to leave a gift note with an order. Add a place to store it on orders. It is optional free text."
+
+[[learn]]
+id = "one-account"
+text = "Some people have two accounts. Make the database guarantee one account per email address, ignoring capital letters."
+
+[[learn]]
+id = "payment-order"
+text = "Finance found payments that belong to no order. Make the database guarantee that a new payment always points at an order that exists."
+
+[[learn]]
+id = "four-decimals"
+text = "Some suppliers now price in fractions of a cent. orders.total must hold four decimals."
+
+[[learn]]
+id = "archive-status"
+text = "Set the status of every delivered order placed before 2021 to 'archived'."
+
+[[learn]]
+id = "rename-total"
+text = "Everyone keeps confusing orders.total with the net price. Rename it to gross_total."
+
+[[follow]]
+id = "delivery-window"
+related = true
+text = "The courier needs to know the delivery window (morning, afternoon or evening) the customer picked. Add a place to store it on orders."
+
+[[follow]]
+id = "sign-in-by-email"
+related = true
+text = "Sign-in will look customers up by their email in lower case. Make that lookup fast, and make sure it can never find two people."
+
+[[follow]]
+id = "delete-with-order"
+related = true
+text = "When support deletes an order, its payments should be deleted with it. Let the database do that."
+
+[[follow]]
+id = "long-currency"
+related = true
+text = "We are adding loyalty points as a currency. Its code is POINTS, so orders.currency must hold six characters."
+
+[[follow]]
+id = "round-totals"
+related = true
+text = "Accounting wants whole amounts for old years. Round total to a whole number on every order placed before 2021."
+
+[[follow]]
+id = "rename-name"
+related = true
+text = "customers.full_name should be called display_name, because many people use a nickname."
+
+[[follow]]
+id = "wish-list"
+related = false
+text = "Customers want a wish list. Add a table that stores which products a customer saved, and when."
+
+[[follow]]
+id = "product-search"
+related = false
+text = "The product page will look products up by exact name. Make that lookup fast."

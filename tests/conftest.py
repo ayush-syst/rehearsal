@@ -49,6 +49,7 @@ async def fresh_shop(cfg):
     yield own
     await drop(own, own.snapshot)
     await drop(own, own.database)
+    query(cfg, f"drop role if exists {own.practice_role}")
 
 
 @pytest.fixture
@@ -64,4 +65,5 @@ async def meko():
 
 def query(cfg, sql, database=None):
     with psycopg.connect(cfg.dsn(database or cfg.database), autocommit=True) as conn:
-        return conn.execute(sql).fetchall()
+        found = conn.execute(sql)
+        return found.fetchall() if found.description else []

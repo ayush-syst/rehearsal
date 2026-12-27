@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "rehearsal": { "type": "http", "url": "http://127.0.0.1:8800/mcp", "timeout": 180000 }
+  }
+}

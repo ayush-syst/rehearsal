@@ -12,7 +12,7 @@ class Config:
     pg_host: str = _env("REHEARSAL_PG_HOST", "127.0.0.1")
     pg_port: str = _env("REHEARSAL_PG_PORT", "5544")
     pg_admin: str = _env("REHEARSAL_PG_ADMIN", "rehearsal")
-    # Changes run as this role. It owns the shop's tables and nothing else.
+    # Owns the shop's tables, and nothing else. Released changes run as this role.
     pg_role: str = _env("REHEARSAL_PG_ROLE", "shop_app")
     database: str = _env("REHEARSAL_DATABASE", "shop")
     snapshot: str = _env("REHEARSAL_SNAPSHOT", "shop_snapshot")
@@ -27,6 +27,12 @@ class Config:
     report_seconds: float = 6.0
     change_limit: float = 90.0
     longest_ok_wait: float = 1.0
+
+    @property
+    def practice_role(self):
+        """Changes run on a copy as this role. It may alter the shop's tables, but it is not
+        the shop's role, whose settings are shared with the real database."""
+        return f"{self.database}_rehearsal"
 
     def dsn(self, database, user=None, app="rehearsal"):
         return (

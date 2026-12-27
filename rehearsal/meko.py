@@ -1,6 +1,7 @@
 """The few Meko calls Rehearsal needs, over Meko's MCP endpoint."""
 
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -89,6 +90,23 @@ class Meko:
             else:
                 passages.append(hit["chunk_text"])
         return notes, passages
+
+    async def add_document(self, path):
+        """Put a file in the knowledge base. Meko says where to send it, then we send it."""
+        body = Path(path).read_bytes()
+        change = await self._reviews()
+        where = await self.call(
+            "knowledgebase_upload_document", filename=Path(path).name, size=len(body),
+            content_hash=hashlib.sha256(body).hexdigest(), conversation_id=change,
+            content_head_base64=base64.b64encode(body[:3072]).decode(),
+        )
+        if where["already_uploaded"]:
+            return
+        async with httpx.AsyncClient(timeout=60) as http:
+            sent = await http.post(where["url"], data=where["fields"],
+                                   files={"file": (Path(path).name, body)})
+        if sent.is_error:
+            raise MekoError(f"Meko did not take {path}: {sent.status_code} {sent.text[:200]}")
 
     async def save_draft(self, agent, change, report, body, verdict_text):
         stored = await self.call(

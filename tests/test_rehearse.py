@@ -72,6 +72,8 @@ async def test_r7_a_change_that_never_ends_is_stopped(small_shop, tmp_path):
     "create role intruder superuser;",
     "copy orders to program 'cat';",
     "alter system set work_mem = '1GB';",
+    "set role shop_app;",
+    "alter role shop_app set statement_timeout = '1ms';",
     "alter database SHOP set statement_timeout = '1ms';",
 ])
 async def test_r8_a_change_cannot_leave_its_copy(cfg, sql):
@@ -82,8 +84,9 @@ async def test_r8_a_change_cannot_leave_its_copy(cfg, sql):
 
 async def test_r8_role_settings_do_not_outlive_the_copy(cfg):
     await rehearse(cfg, "alter role current_user set statement_timeout = '1ms';")
-    left = query(cfg, f"select rolconfig from pg_roles where rolname = '{cfg.pg_role}'")
-    assert left == [(None,)]
+    left = query(cfg, "select rolconfig from pg_roles where rolname in "
+                      f"('{cfg.pg_role}', '{cfg.practice_role}')")
+    assert left == [(None,), (None,)]
 
 
 async def test_r9_a_half_built_index_is_reported(cfg):
