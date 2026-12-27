@@ -46,15 +46,22 @@ class Service:
     def report(self, run_id):
         return json.loads((self.cfg.data_dir / "runs" / f"{run_id}.json").read_bytes())
 
-    async def brief(self, agent, task, tables=()):
+    async def brief(self, agent, task, tables=(), kind=""):
         tables = list(tables)
         notes, passages, memory = [], [], "on"
         change, trace = uuid.uuid4().hex, None
         try:
             change = await self.memory.start_change(agent, task)
             trace = self.memory.trace_url(change)
-            question = f"{task}. Tables: {', '.join(tables)}" if tables else task
-            notes, passages = await self.memory.look_up(agent, change, question)
+            # Two questions, because a search for "rename customers.full_name" finds what is known
+            # about customers and misses what happened when somebody renamed a column elsewhere.
+            questions = [f"{task}. Tables: {', '.join(tables)}" if tables else task]
+            if kind:
+                questions.append(kind)
+            for question in questions:
+                more, texts = await self.memory.look_up(agent, change, question)
+                notes += [n for n in more if n not in notes]
+                passages += [t for t in texts if t not in passages]
         except MekoError:
             memory = "off"
         self._write("brief", change=change, agent=agent, task=task, tables=tables,

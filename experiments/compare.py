@@ -141,6 +141,14 @@ async def session(server, agent, model, ticket, work, **labels):
         process.kill()
         out, err = b"", b"stopped after 10 minutes"
         await process.wait()
+    limit = re.search(rb'retryAfterMs[\\"]*:(\d+)', out)
+    if limit:
+        # The model's free allowance ran out, now or halfway. Wait for it and do this one again.
+        pause = int(limit.group(1)) / 1000 + 60
+        print(f"{labels['arm']:6} {ticket['id']:18} #{labels['time']} out of free use, "
+              f"waiting {pause / 60:.0f} minutes", flush=True)
+        await asyncio.sleep(pause)
+        return await session(server, agent, model, ticket, work, **labels)
     new = (await server.journal())[seen:]
     runs = [{"id": e["run"], "passed": e["passed"], "trial": e["trial"], "reasons": e["reasons"],
              **e["customers"]}

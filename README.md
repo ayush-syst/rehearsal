@@ -22,8 +22,9 @@ answered. The wedge on the left is a line of customers standing behind an `ALTER
 
 ## How it works
 
-1. **Brief.** The agent says what it wants to change. Rehearsal asks Meko what is known about
-   those tables: approved notes, and the team's own documents.
+1. **Brief.** The agent says what it wants to change. Rehearsal asks Meko two questions: what is
+   known about those tables, and what is known about that kind of change on any table. The answers
+   are approved notes and the team's own documents.
 2. **Rehearse.** The SQL runs on a fresh copy while about 60 customer requests arrive each second
    and the warehouse report holds its usual lock. Twenty times a second we ask Postgres who is
    waiting for whom.

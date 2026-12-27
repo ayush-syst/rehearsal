@@ -68,3 +68,15 @@ text = "Customers want a wish list. Add a table that stores which products a cus
 [[follow]]
 id = "product-search"
 text = "The product page will look products up by exact name. Make that lookup fast."
+
+# The next two were written for round 2, after the lookup had been changed. See README.md here.
+
+[[follow]]
+id = "order-source"
+like = "gift-note"
+text = "Marketing wants to know where an order came from: web, app or phone. Add a place to store it on orders."
+
+[[follow]]
+id = "rename-amount"
+like = "rename-total"
+text = "payments.amount should be called paid_amount. People mistake it for the order total."

@@ -44,10 +44,14 @@ def build(service):
     server = MCPServer("rehearsal", instructions=INSTRUCTIONS, log_level="WARNING")
 
     @server.tool()
-    async def brief(task: str, ctx: Context, tables: list[str] | None = None) -> dict[str, Any]:
-        """Start a change. Say what it is for and which tables it touches. Returns a change id,
-        and the notes and documents this team has on those tables. Call it before writing SQL."""
-        return await service.brief(agent_name(ctx), task, tables or [])
+    async def brief(
+        task: str, kind: str, ctx: Context, tables: list[str] | None = None
+    ) -> dict[str, Any]:
+        """Start a change. Say what it is for, which tables it touches, and in `kind` what you
+        plan to do, in general words and without names, such as "rename a column" or "add a
+        foreign key". Returns a change id, and the notes and documents this team has on those
+        tables and on that kind of change. Call it before writing SQL."""
+        return await service.brief(agent_name(ctx), task, tables or [], kind)
 
     @server.tool()
     async def rehearse(

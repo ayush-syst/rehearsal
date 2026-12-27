@@ -21,6 +21,7 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **R11** A few deleted rows are noticed, even though customers add rows in the meantime.
 - **R12** A script with no SQL in it fails.
 - **R13** Nothing a change leaves in the copy can run with the admin's rights.
+- **R14** No database on the server is copied while a rehearsal is being timed.
 - **R10** A script that opens a transaction and never commits it fails.
 
 ## Remembering
@@ -38,6 +39,7 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **M9** Documents the team uploads come back in a brief, apart from the notes.
 - **M10** A run marked as a trial never becomes a note, and cannot be merged or released. It is
   not the whole change.
+- **M11** A brief also finds a note about the same kind of change on a different table.
 
 ## Releasing
 

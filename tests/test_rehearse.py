@@ -1,10 +1,12 @@
-"""R1 to R13 in SPEC.md, against a real Postgres."""
+"""R1 to R14 in SPEC.md, against a real Postgres."""
+
+import asyncio
 
 import psycopg
 import pytest
 from conftest import SHOP, query, small_config
 
-from rehearsal.copies import copy, fresh_copy
+from rehearsal.copies import copy, drop, fresh_copy, no_copying
 from rehearsal.rehearse import rehearse
 
 ADD = "alter table orders add column gift_note text;"
@@ -147,3 +149,13 @@ end $$;
 create operator public.= (leftarg = oid, rightarg = regnamespace, function = same_schema);
 """
     assert "sql_error" not in codes(await rehearse(cfg, planted))
+
+
+async def test_r14_copying_waits_until_nobody_is_timed(cfg):
+    other = f"{cfg.database}_other"
+    async with no_copying(cfg):
+        copying = asyncio.create_task(copy(cfg, cfg.snapshot, other))
+        await asyncio.sleep(1)
+        assert not copying.done()
+    await copying
+    await drop(cfg, other)

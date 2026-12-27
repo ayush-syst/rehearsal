@@ -182,3 +182,27 @@ async def test_empty_sql_is_answered(service):
 
     service.run = nothing
     assert not (await service.rehearse("agent-one", change, "", ""))["passed"]
+
+
+async def test_m11_a_note_about_the_same_kind_of_change_elsewhere_is_found(service):
+    async def teach(task, table, bad, good):
+        async def run(cfg, sql, **_):
+            return canned(sql, sql == good)
+        service.run = run
+        change = (await service.brief("agent-one", task, [table]))["change"]
+        await service.rehearse("agent-one", change, bad, "")
+        await service.rehearse("agent-one", change, good, "")
+
+    rename = "alter table orders rename column total to gross_total;"
+    await teach("Rename orders.total to gross_total", "orders", rename,
+                "alter table orders add column gross_total numeric; -- and copy it over")
+    await teach("One account per email address", "customers",
+                "create unique index on customers (lower(email));",
+                "create unique index concurrently on customers (lower(email));")
+    for note in await service.waiting():
+        await service.approve(note["id"], service.reviewer_key)
+
+    brief = await service.brief("agent-two", "Rename customers.full_name to display_name",
+                                ["customers"], "rename a column")
+    assert any(rename in n["text"] for n in brief["notes"])
+    assert len({n["id"] for n in brief["notes"]}) == len(brief["notes"])

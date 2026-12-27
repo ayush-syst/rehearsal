@@ -26,7 +26,8 @@ async def test_e1_one_agent_learns_a_person_approves_another_agent_is_told(servi
         tools = {t.name for t in (await one.list_tools()).tools}
         assert tools == {"brief", "rehearse"}
         brief = (await one.call_tool(
-            "brief", {"task": "Gift notes on orders", "tables": ["orders"]})).structured_content
+            "brief", {"task": "Gift notes on orders", "kind": "add a column",
+                      "tables": ["orders"]})).structured_content
         assert brief["notes"] == []
         for sql in (BAD, GOOD):
             result = (await one.call_tool("rehearse", {
@@ -46,6 +47,7 @@ async def test_e1_one_agent_learns_a_person_approves_another_agent_is_told(servi
 
     async with agent(service, "opencode") as two:
         brief = (await two.call_tool(
-            "brief", {"task": "Store a delivery window", "tables": ["orders"]})).structured_content
+            "brief", {"task": "Store a delivery window", "kind": "add a column",
+                      "tables": ["orders"]})).structured_content
     [note] = brief["notes"]
     assert note["by"] == "claude-code" and "lock_timeout" in note["text"]

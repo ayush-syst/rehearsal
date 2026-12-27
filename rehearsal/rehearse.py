@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 import psycopg
 
 from . import sql as sqltext
-from .copies import fresh_copy, turn
+from .copies import fresh_copy, no_copying, turn
 from .traffic import Customers, stopwatch, warehouse_report
 from .verdict import judge
 from .watch import Watcher
@@ -130,7 +130,7 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
             cfg.dsn(name, cfg.practice_role, "customer"),
             cfg.requests_per_second, cfg.connections, clock, orders, customers,
         )
-        async with people:
+        async with no_copying(cfg), people:
             if on_start:
                 on_start(report, people, clock)
             watching = asyncio.create_task(watcher.run())

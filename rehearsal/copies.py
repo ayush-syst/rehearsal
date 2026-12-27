@@ -6,18 +6,35 @@ from contextlib import asynccontextmanager
 import psycopg
 from psycopg import sql
 
+# Copying or dropping a database makes Postgres write everything to disk. That slows down every
+# database on the server, so it has to wait until nobody is being timed.
+TIMING = "rehearsal timing"
+
 
 async def _admin(cfg, statement):
     async with await psycopg.AsyncConnection.connect(cfg.dsn("postgres"), autocommit=True) as conn:
         await conn.execute(statement)
 
 
+async def _heavy(cfg, statement):
+    async with await psycopg.AsyncConnection.connect(cfg.dsn("postgres"), autocommit=True) as conn:
+        await conn.execute("select pg_advisory_lock(hashtext(%s))", (TIMING,))
+        await conn.execute(statement)
+
+
+@asynccontextmanager
+async def no_copying(cfg):
+    async with await psycopg.AsyncConnection.connect(cfg.dsn("postgres"), autocommit=True) as conn:
+        await conn.execute("select pg_advisory_lock_shared(hashtext(%s))", (TIMING,))
+        yield
+
+
 async def drop(cfg, name):
-    await _admin(cfg, sql.SQL("drop database if exists {} with (force)").format(sql.Identifier(name)))
+    await _heavy(cfg, sql.SQL("drop database if exists {} with (force)").format(sql.Identifier(name)))
 
 
 async def copy(cfg, source, name):
-    await _admin(
+    await _heavy(
         cfg,
         sql.SQL("create database {} template {} strategy file_copy").format(
             sql.Identifier(name), sql.Identifier(source)
