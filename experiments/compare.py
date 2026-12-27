@@ -73,7 +73,12 @@ class Server:
         while not (key := re.search(r"#key=(\S+)", (await self.process.stdout.readline()).decode())):
             pass
         self.key = key.group(1)
-        return self
+        while True:  # it prints the key a moment before it listens
+            try:
+                await self.journal()
+                return self
+            except httpx.ConnectError:
+                await asyncio.sleep(0.2)
 
     async def __aexit__(self, *_):
         self.process.terminate()
