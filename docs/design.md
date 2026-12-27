@@ -32,7 +32,7 @@ agent starts from zero.
 - Replacing a migration tool. Rehearsal runs plain SQL.
 - Predicting production timings to the millisecond. A laptop is not production; what
   carries over is what blocks what.
-- Letting an agent approve its own notes.
+- Letting an agent approve its own notes, or reach the real database.
 
 ## Ways we could have built it
 
@@ -49,7 +49,7 @@ We chose the third.
 ```
 Claude Code ─┐                       ┌─ copy of the database ← simulated customers
              ├─ MCP ─ Rehearsal ─────┤
-OpenCode ────┘            │          └─ the real database (release only)
+OpenCode ────┘            │          └─ the real database (only `rehearsal release`)
                           │
                         Meko: notes, knowledge, conversations, traces, run reports
                           │

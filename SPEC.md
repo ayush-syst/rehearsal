@@ -31,11 +31,14 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **M5** A rejected note is deleted and never shown.
 - **M6** Every report is stored, and its hash matches the stored bytes.
 - **M7** Every draft is a turn in the change's conversation, with the agent's reasoning.
-- **M9** Documents the team uploads come back in a brief, apart from the notes.
 - **M8** If Meko is down, a rehearsal still gives its verdict and says nothing was saved.
+- **M9** Documents the team uploads come back in a brief, apart from the notes.
+- **M10** A run marked as a trial never becomes a note, and cannot be merged or released. It is
+  not the whole change.
 
 ## Releasing
 
+- **L0** Agents have no tool that releases. It is a command for a person or a build.
 - **L1** SQL that was never rehearsed is refused.
 - **L2** SQL whose last rehearsal passed is applied to the real database.
 - **L3** SQL that differs from the rehearsed SQL is refused.

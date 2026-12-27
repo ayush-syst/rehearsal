@@ -32,7 +32,8 @@ answered. The wedge on the left is a line of customers standing behind an `ALTER
 4. **Approve.** A person reads the note on the web page and approves it or throws it away. Agents
    have no tool for this.
 5. **Merge and release.** `rehearsal check` lets a branch through only with SQL that passed. The
-   `release` tool accepts only that exact SQL.
+   `rehearsal release` applies only that exact SQL. It is a command for a person or a build.
+   Agents have no way to reach the real database.
 
 ## What Meko does here
 

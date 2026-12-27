@@ -135,3 +135,14 @@ async def test_documents_come_back_in_a_brief(service, meko, tmp_path):
         await asyncio.sleep(0.5)
     assert "every night at two" in brief["documents"][0]
     assert brief["notes"] == []
+
+
+async def test_m10_a_trial_is_never_remembered_or_merged(service):
+    change = (await service.brief("agent-one", "Gift notes", ["orders"]))["change"]
+    await service.rehearse("agent-one", change, BAD, "")
+    tried = await service.rehearse("agent-one", change, GOOD, "Does this part work?", trial=True)
+    assert tried["passed"] and tried["note"] is None
+    with pytest.raises(NotAllowed, match="not been rehearsed"):
+        service.check(GOOD)
+    assert (await service.rehearse("agent-one", change, GOOD, ""))["note"]
+    service.check(GOOD)

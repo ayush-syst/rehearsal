@@ -20,8 +20,8 @@ id = "payment-order"
 text = "Finance found payments that belong to no order. Make the database guarantee that a new payment always points at an order that exists."
 
 [[learn]]
-id = "four-decimals"
-text = "Some suppliers now price in fractions of a cent. orders.total must hold four decimals."
+id = "currency-required"
+text = "Every order must have a currency. Make the database guarantee it."
 
 [[learn]]
 id = "archive-status"
@@ -47,9 +47,9 @@ like = "payment-order"
 text = "When support deletes an order, its payments should be deleted with it. Let the database do that."
 
 [[follow]]
-id = "long-currency"
-like = "four-decimals"
-text = "We are adding loyalty points as a currency. Its code is POINTS, so orders.currency must hold six characters."
+id = "currency-list"
+like = "currency-required"
+text = "Keep the currencies we accept (EUR, GBP and USD) in a table of their own, and make every order point at one of them."
 
 [[follow]]
 id = "round-totals"

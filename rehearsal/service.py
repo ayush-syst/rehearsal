@@ -53,19 +53,19 @@ class Service:
                     notes=[n["id"] for n in notes], trace=trace)
         return {"change": change, "notes": notes, "documents": passages, "memory": memory}
 
-    async def rehearse(self, agent, change, sql, why="", drops=()):
+    async def rehearse(self, agent, change, sql, why="", drops=(), trial=False):
         mine = [e for e in self.journal() if e.get("change") == change]
         start = next((e for e in mine if e["kind"] == "brief"), {"task": "", "tables": []})
 
         def show(report, people, clock):
-            self.live = (report | {"change": change, "why": why}, report, people, clock)
+            self.live = (report | {"change": change, "why": why, "trial": trial}, report, people, clock)
 
         try:
             report = await self.run(self.cfg, sql, task=start["task"], agent=agent,
                                     expected_drops=drops, on_start=show)
         finally:
             self.live = None
-        report |= {"change": change, "why": why}
+        report |= {"change": change, "why": why, "trial": trial}
         body = report_bytes(report)
         (self.cfg.data_dir / "runs" / f"{report['id']}.json").write_bytes(body)
 
@@ -74,7 +74,7 @@ class Service:
         runs = [e for e in mine if e["kind"] == "run"]
         failed = [e["run"] for e in runs if not e["passed"]]
         note = None
-        if verdict["passed"] and failed and not any(e["note"] for e in runs):
+        if verdict["passed"] and not trial and failed and not any(e["note"] for e in runs):
             note = write_note(start["task"], start["tables"],
                               [self.report(r) for r in failed], report)
         artifact, saved = None, True
@@ -90,37 +90,36 @@ class Service:
             saved, note = False, None
 
         self._write("run", change=change, run=report["id"], agent=agent, task=start["task"],
-                    sql_hash=report["sql_hash"], passed=verdict["passed"], reasons=reasons,
+                    sql_hash=report["sql_hash"], passed=verdict["passed"], trial=trial, reasons=reasons,
                     customers=verdict["customers"], note=bool(note))
         return {"run": report["id"], "passed": verdict["passed"], "reasons": reasons,
                 "customers": verdict["customers"], "saved": saved, "artifact": artifact,
                 "note": note}
 
-    async def release(self, agent, change, sql):
+    async def release(self, sql):
         async with turn(self.cfg):
-            self._check_rehearsed(sql_hash(sql))
+            passed = self._check_rehearsed(sql_hash(sql))
             log = await self._apply(self.cfg.database, sql)
             error = next((s["error"] for s in log if s.get("error")), None)
-            self._write("release", change=change, agent=agent, sql_hash=sql_hash(sql),
-                        released=error is None, error=error)
+            self._write("release", change=passed["change"], agent=passed["agent"],
+                        sql_hash=sql_hash(sql), released=error is None, error=error)
             if error:
-                return {"released": False, "reason": f"The real database refused it: {error}. "
-                        "Run `rehearsal snapshot` before the next rehearsal."}
+                raise NotAllowed(f"The real database refused it: {error}. "
+                                 "Run `rehearsal snapshot` before the next rehearsal.")
             await self._apply(self.cfg.snapshot, sql)
-        return {"released": True, "reason": "It passed its rehearsal."}
 
     def _check_rehearsed(self, wanted):
         changed_since = False
         for entry in reversed(self.journal()):
             if entry["kind"] == "release":
                 changed_since = True
-            elif entry["kind"] == "run" and entry["sql_hash"] == wanted:
+            elif entry["kind"] == "run" and entry["sql_hash"] == wanted and not entry.get("trial"):
                 if not entry["passed"]:
                     raise NotAllowed("This SQL did not pass its last rehearsal.")
                 if changed_since:
                     raise NotAllowed("The database has changed since this SQL was rehearsed. "
                                      "Rehearse it again.")
-                return
+                return entry
         raise NotAllowed("This exact SQL has not been rehearsed.")
 
     def check(self, sql):

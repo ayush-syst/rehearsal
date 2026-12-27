@@ -25,7 +25,7 @@ goes to the real database.
 
 1. Call `brief` before you write any SQL. It returns what this team has learned.
 2. Call `rehearse` with your SQL. If it fails, read the reasons, change the SQL, try again.
-3. Call `release` with the exact SQL that passed.
+3. Hand over the exact SQL that passed. A person releases it.
 """
 
 
@@ -51,22 +51,15 @@ def build(service):
 
     @server.tool()
     async def rehearse(
-        change: str, sql: str, why: str, ctx: Context, drops: list[str] | None = None
+        change: str, sql: str, why: str, ctx: Context,
+        drops: list[str] | None = None, trial: bool = False,
     ) -> dict[str, Any]:
         """Run SQL on a full copy of the database while customers are shopping. Returns whether it
         passed, and if not, what happened to the customers. `why` is one or two sentences on
         your reasoning. List tables or columns you drop on purpose in `drops`, as "orders" or
-        "orders.note". A statement that hits its own lock_timeout is tried again."""
-        return await service.rehearse(agent_name(ctx), change, sql, why, drops or [])
-
-    @server.tool()
-    async def release(change: str, sql: str, ctx: Context) -> dict[str, Any]:
-        """Apply SQL to the real database. Only the exact SQL that passed its last rehearsal is
-        accepted."""
-        try:
-            return await service.release(agent_name(ctx), change, sql)
-        except NotAllowed as e:
-            return {"released": False, "reason": str(e)}
+        "orders.note". A statement that hits its own lock_timeout is tried again. Set `trial` to
+        true when you are only trying something out and this SQL is not the whole change."""
+        return await service.rehearse(agent_name(ctx), change, sql, why, drops or [], trial)
 
     async def notes(_):
         try:

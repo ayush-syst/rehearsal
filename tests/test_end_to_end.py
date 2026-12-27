@@ -24,7 +24,7 @@ def agent(service, name):
 async def test_e1_one_agent_learns_a_person_approves_another_agent_is_told(service):
     async with agent(service, "claude-code") as one:
         tools = {t.name for t in (await one.list_tools()).tools}
-        assert tools == {"brief", "rehearse", "release"}
+        assert tools == {"brief", "rehearse"}
         brief = (await one.call_tool(
             "brief", {"task": "Gift notes on orders", "tables": ["orders"]})).structured_content
         assert brief["notes"] == []

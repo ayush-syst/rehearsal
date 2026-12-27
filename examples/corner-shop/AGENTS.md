@@ -11,4 +11,4 @@ When a ticket needs a database change:
 3. Call `rehearse` with the exact text of that file. If it fails, change the file and try again.
 4. Change `orders.py` to use it.
 
-Do not call `release`. That happens after the merge.
+A person merges your work and releases the change.

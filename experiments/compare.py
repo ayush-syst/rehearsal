@@ -127,7 +127,8 @@ async def session(server, agent, model, ticket, work, **labels):
         out, err = b"", b"stopped after 10 minutes"
         await process.wait()
     new = (await server.journal())[seen:]
-    runs = [{"id": e["run"], "passed": e["passed"], "reasons": e["reasons"], **e["customers"]}
+    runs = [{"id": e["run"], "passed": e["passed"], "trial": e["trial"], "reasons": e["reasons"],
+             **e["customers"]}
             for e in new if e["kind"] == "run"]
     result = {
         **labels, "ticket": ticket["id"], "like": ticket.get("like"), "agent": agent,
@@ -140,8 +141,8 @@ async def session(server, agent, model, ticket, work, **labels):
         result["problem"] = (err or out)[-300:].decode(errors="replace")
     with RESULTS.open("a", encoding="utf-8") as f:
         f.write(json.dumps(result) + "\n")
-    drafts = " ".join("pass" if r["passed"] else f"FAIL({r['waited']}w {r['failed']}e)"
-                      for r in runs)
+    drafts = " ".join(("trial:" if r["trial"] else "") + ("pass" if r["passed"] else
+                      f"FAIL({r['waited']}w {r['failed']}e)") for r in runs)
     print(f"{labels['arm']:6} {ticket['id']:18} #{labels['time']} {result['seconds']:4}s  "
           f"{drafts or 'no rehearsal'}", flush=True)
 

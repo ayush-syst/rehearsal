@@ -58,6 +58,8 @@ def main():
     commands.add_parser("snapshot", help="copy the real database again")
     check = commands.add_parser("check", help="fail unless this SQL passed its rehearsal")
     check.add_argument("files", nargs="+")
+    release = commands.add_parser("release", help="apply a file that passed to the real database")
+    release.add_argument("file", type=Path)
     export = commands.add_parser("export", help="write the page and its runs as plain files")
     export.add_argument("folder", type=Path)
     learn = commands.add_parser("learn", help="give the team's documents to Meko")
@@ -73,6 +75,12 @@ def main():
         asyncio.run(take_snapshot(cfg))
     elif args.command == "check":
         sys.exit(check_files(Service(cfg, None), args.files))
+    elif args.command == "release":
+        try:
+            asyncio.run(Service(cfg, None).release(args.file.read_text(encoding="utf-8")))
+        except NotAllowed as e:
+            sys.exit(f"STOP  {args.file}: {e}")
+        print(f"Released {args.file}")
     elif args.command == "export":
         asyncio.run(write_recording(Service(cfg, Meko.from_env()), args.folder))
     elif args.command == "learn":
