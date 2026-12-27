@@ -18,7 +18,10 @@ So a brief now asks a second question: what do we know about this kind of change
 
 ## Round 2
 
-Round 2 starts from the same four notes and runs every session again, with and without them.
-The change was made after seeing round 1, so eight of the tickets are no longer a surprise. That is
-why there are two new ones, `order-source` and `rename-amount`, written after the change and not
-used while making it.
+Round 2 starts from nothing: Claude Code does its tickets again, and every OpenCode session runs
+again, with and without the new notes. One more thing changed in between. When a long draft fails,
+its note now shows the lines that differ from the draft that worked, not the first 300 characters.
+
+Both changes were made after seeing round 1, so eight of the tickets are no longer a surprise. That
+is why there are two new ones, `order-source` and `rename-amount`, written after the change to the
+lookup and not used while making it.

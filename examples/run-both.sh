@@ -24,20 +24,20 @@ finish() {
     done
 }
 
-echo "== Claude Code: gift notes"
-git switch -qc gift-note
-"$claude" -p "Ticket: customers want to leave a gift note with an order. Store it, let place_order take it, and show it on the order page." \
+echo "== Claude Code: rename orders.total"
+git switch -qc gross-total
+"$claude" -p "Ticket: everyone keeps confusing orders.total with the net price. Rename it to gross_total, in the database and in orders.py." \
     --model sonnet --mcp-config .mcp.json --strict-mcp-config --setting-sources project \
     --allowedTools "mcp__rehearsal__brief,mcp__rehearsal__rehearse,Read,Edit,Write,Glob,Grep" < /dev/null
-finish gift-note "Gift notes on orders"
+finish gross-total "Rename orders.total to gross_total"
 
 echo
-echo "Now read the note on the review page and approve it. Press Enter when you have."
+echo "If it left a note, read it on the review page and approve it. Then press Enter."
 read -r _
 
-echo "== OpenCode: delivery windows"
-git switch -qc delivery-window
-"$opencode" run --standalone --auto -m opencode/big-pickle "Ticket: the courier needs to know whether the customer picked morning, afternoon or evening. Store it, let place_order take it, and show it on the order page." < /dev/null
-finish delivery-window "Delivery windows on orders"
+echo "== OpenCode: rename customers.full_name"
+git switch -qc display-name
+"$opencode" run --standalone --auto -m opencode/big-pickle "Ticket: customers.full_name should be called display_name, because many people use a nickname. Change the database, and add a function to orders.py that returns a customer's display name." < /dev/null
+finish display-name "Rename customers.full_name to display_name"
 
 git log --graph --oneline | cat

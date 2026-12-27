@@ -12,6 +12,23 @@ def _kind(reason):
             reason.get("column"), reason.get("index"))
 
 
+def _difference(failed, worked):
+    """Two long drafts are often the same but for one line, and that line is the lesson."""
+    if len(failed) <= 300:
+        return failed.strip()
+
+    def lines_only_in(one, other):
+        others = {line.strip() for line in other.splitlines()}
+        return "\n".join(line for line in one.splitlines()
+                         if line.strip() and line.strip() not in others)
+
+    if only := lines_only_in(failed, worked):
+        if len(only) < len(failed) / 2:
+            return "-- As below, but with:\n" + _short(only, 600)
+        return _short(failed, 300)
+    return "-- As below, but without:\n" + _short(lines_only_in(worked, failed), 600)
+
+
 def write_note(task, tables, failed, passed):
     lines = [f"{', '.join(tables) or 'Shop database'}: {task}"]
     seen = set()
@@ -19,7 +36,7 @@ def write_note(task, tables, failed, passed):
         news = [r for r in report["verdict"]["reasons"] if _kind(r) not in seen]
         seen.update(_kind(r) for r in news)
         if news:
-            lines += ["", "Did not work:", _short(report["sql"], 300)]
+            lines += ["", "Did not work:", _difference(report["sql"], passed["sql"])]
             lines += [f"What happened: {_short(r['text'], 400)}" for r in news]
-    lines += ["", "Worked:", _short(passed["sql"], 2000)]
+    lines += ["", "Worked:", _short(passed["sql"], 3000)]
     return "\n".join(lines)

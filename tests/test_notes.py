@@ -24,3 +24,16 @@ def test_two_different_errors_are_both_told():
     other = DUPLICATE | {"error": "0A000: a view uses it", "text": "A view uses it."}
     note = write_note("t", [], [run("a", DUPLICATE), run("b", other)], run("c"))
     assert "It stopped." in note and "A view uses it." in note
+
+
+def test_a_long_draft_is_told_by_what_differs():
+    same = "\n".join(f"update orders set total = total where id = {i};" for i in range(20))
+    slow, quick = "set lock_timeout = '1s';", "set lock_timeout = '200ms';"
+    note = write_note("t", [], [run(f"{same}\n{slow}", DUPLICATE)], run(f"{same}\n{quick}"))
+    failed, worked = note.split("Worked:")
+    assert slow in failed and "update orders" not in failed
+    assert quick in worked
+
+    note = write_note("t", [], [run(same, DUPLICATE)], run(f"{quick}\n{same}"))
+    failed, _ = note.split("Worked:")
+    assert "but without" in failed and quick in failed

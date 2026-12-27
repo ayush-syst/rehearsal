@@ -29,7 +29,8 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **M1** A brief shows approved notes that fit the task. Notes waiting for approval are not
   shown to agents.
 - **M2** A failed draft followed by a passing one in the same change leaves one note. Every
-  number in it comes from the two reports.
+  number in it comes from the two reports. A long failed draft is told by the lines that differ
+  from the one that worked.
 - **M3** A change that passes on the first draft leaves no note.
 - **M4** Approving needs the reviewer's key. No agent tool can approve.
 - **M5** A rejected note is deleted and never shown.
