@@ -18,6 +18,8 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **R8** A change cannot reach outside its copy. It cannot drop the real database, make
   roles, run programs, act as the shop's own role, or leave settings behind.
 - **R9** A failed `create index concurrently` is reported as a broken index.
+- **R11** A few deleted rows are noticed, even though customers add rows in the meantime.
+- **R12** A script with no SQL in it fails.
 - **R10** A script that opens a transaction and never commits it fails.
 
 ## Remembering
@@ -45,6 +47,7 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **L4** SQL whose last rehearsal failed is refused.
 - **L5** After a release, the next rehearsal starts from the new schema.
 - **L6** After a release, earlier rehearsals no longer count. They ran on the old schema.
+  The same goes for a new snapshot.
 
 ## Merging
 

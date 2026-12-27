@@ -12,6 +12,11 @@ def test_semicolons_inside_quotes_and_bodies_do_not_split():
     assert len(split(script)) == 4
 
 
+def test_a_backslash_is_only_special_in_an_e_string():
+    assert len(split(r"select 'C:\'; select 2")) == 2
+    assert len(split(r"select E'it\'s; one'; select 2")) == 2
+
+
 def test_empty_statements_and_trailing_comments_are_dropped():
     assert split("select 1;; -- done\n") == ["select 1"]
 

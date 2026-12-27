@@ -34,6 +34,10 @@ def test_waiting_behind_the_report_is_told_apart_from_locking_the_table():
     assert codes(report(requests=slow, watch=held)) == ["table_locked"]
 
 
+def test_slowness_without_a_lock_is_not_blamed_on_the_report():
+    assert codes(report(requests=[[3, 5.0, "checkout", None]])) == ["slow"]
+
+
 def test_failed_requests_fail_the_run():
     assert codes(report(requests=[[3, 0.01, "checkout", "42703: no such column"]])) == [
         "requests_failed"

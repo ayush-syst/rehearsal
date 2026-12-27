@@ -69,8 +69,10 @@ def build(service):
             return JSONResponse({"waiting": [], "approved": [], "error": str(e)}, 503)
 
     async def decide(request):
-        action = {"approve": service.approve, "reject": service.reject}[
-            request.path_params["action"]]
+        action = {"approve": service.approve, "reject": service.reject}.get(
+            request.path_params["action"])
+        if not action:
+            return JSONResponse({"error": "No such action."}, 404)
         try:
             await action(request.path_params["note"], request.headers.get("x-reviewer-key"))
         except NotAllowed as e:

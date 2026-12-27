@@ -87,6 +87,7 @@ function draftView(run, title) {
 function changes() {
   const all = new Map();
   for (const e of journal) {
+    if (!e.change) continue;
     if (!all.has(e.change)) all.set(e.change, { id: e.change, agent: e.agent, task: e.task || "Untitled change", runs: [], told: [], trace: null, released: false });
     const c = all.get(e.change);
     if (e.kind === "run") c.runs.push(e);
@@ -145,8 +146,9 @@ function noteView(note, waiting = false) {
   if (waiting && key) {
     const decide = (action) => async () => {
       const done = await fetch(`api/notes/${note.id}/${action}`, { method: "POST", headers: { "x-reviewer-key": key } });
-      if (!done.ok) $("#key-hint").textContent = (await done.json()).error;
-      drawNotes();
+      const problem = done.ok ? null : (await done.json()).error;
+      await drawNotes();
+      if (problem) $("#key-hint").textContent = problem;
     };
     item.append(el("div", { className: "decide" },
       el("button", { className: "approve", textContent: "Approve", onclick: decide("approve") }),
@@ -182,11 +184,17 @@ async function refresh(force = false) {
 
 let livePart = null;
 async function followLive() {
+  let again = 1000;
+  try { again = await showLive(); } catch { /* the server is away; keep trying */ }
+  if (again) setTimeout(followLive, again);
+}
+
+async function showLive() {
   const run = await get("api/live").catch(() => null);
   const state = $("#state");
   if (run?.recorded) {
     state.textContent = "A recording of real runs. Press Play.";
-    return;
+    return 0;
   }
   state.textContent = run ? `${run.agent} is rehearsing a change now` : "";
   state.classList.toggle("live", !!run);
@@ -204,7 +212,7 @@ async function followLive() {
     await refresh(true);
     drawNotes();
   }
-  setTimeout(followLive, run ? 200 : 1000);
+  return run ? 200 : 1000;
 }
 
 for (const button of document.querySelectorAll("nav button")) {

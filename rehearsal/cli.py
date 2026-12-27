@@ -9,7 +9,6 @@ from pathlib import Path
 import uvicorn
 
 from .config import Config
-from .copies import take_snapshot
 from .meko import Meko
 from .server import WEB, build
 from .service import NotAllowed, Service
@@ -72,7 +71,7 @@ def main():
     if args.command == "setup":
         asyncio.run(open_shop(cfg, args.orders))
     elif args.command == "snapshot":
-        asyncio.run(take_snapshot(cfg))
+        asyncio.run(Service(cfg, None).snapshot())
     elif args.command == "check":
         sys.exit(check_files(Service(cfg, None), args.files))
     elif args.command == "release":

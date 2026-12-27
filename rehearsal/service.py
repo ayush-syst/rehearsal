@@ -5,12 +5,11 @@ import secrets
 import uuid
 from datetime import UTC, datetime
 
-from .copies import turn
+from .copies import take_snapshot, turn
 from .meko import MekoError
 from .notes import write_note
 from .rehearse import apply_change, rehearse, report_bytes, sql_hash
 from .traffic import stopwatch
-
 
 NEXT = {
     (True, False): "Done. Hand over this exact SQL.",
@@ -66,7 +65,11 @@ class Service:
         mine = [e for e in self.journal() if e.get("change") == change]
         start = next((e for e in mine if e["kind"] == "brief"), {"task": "", "tables": []})
 
+        schema = self._schema()
+
         def show(report, people, clock):
+            nonlocal schema
+            schema = self._schema()  # it is our turn now, so no release can come in between
             self.live = (report | {"change": change, "why": why, "trial": trial}, report, people, clock)
 
         try:
@@ -99,7 +102,8 @@ class Service:
             saved, note = False, None
 
         self._write("run", change=change, run=report["id"], agent=agent, task=start["task"],
-                    sql_hash=report["sql_hash"], passed=verdict["passed"], trial=trial, reasons=reasons,
+                    sql_hash=report["sql_hash"], schema=schema, passed=verdict["passed"],
+                    trial=trial, reasons=reasons,
                     customers=verdict["customers"], note=bool(note))
         return {"run": report["id"], "passed": verdict["passed"], "reasons": reasons,
                 "customers": verdict["customers"], "saved": saved, "artifact": artifact,
@@ -115,17 +119,28 @@ class Service:
             if error:
                 raise NotAllowed(f"The real database refused it: {error}. "
                                  "Run `rehearsal snapshot` before the next rehearsal.")
-            await self._apply(self.cfg.snapshot, sql)
+            log = await self._apply(self.cfg.snapshot, sql)
+            if any(s.get("error") for s in log):
+                await take_snapshot(self.cfg)
+
+    async def snapshot(self):
+        """Copy the real database again. What passed on the old copy no longer counts."""
+        async with turn(self.cfg):
+            await take_snapshot(self.cfg)
+            self._write("snapshot")
+
+    def _schema(self):
+        """Goes up each time the snapshot changes."""
+        return sum(e["kind"] in ("release", "snapshot") for e in self.journal())
 
     def _check_rehearsed(self, wanted):
-        changed_since = False
         for entry in reversed(self.journal()):
-            if entry["kind"] == "release":
-                changed_since = True
-            elif entry["kind"] == "run" and entry["sql_hash"] == wanted and not entry.get("trial"):
+            if entry["kind"] == "run" and entry["sql_hash"] == wanted:
+                if entry["passed"] and entry["trial"]:
+                    continue
                 if not entry["passed"]:
                     raise NotAllowed("This SQL did not pass its last rehearsal.")
-                if changed_since:
+                if entry.get("schema") != self._schema():
                     raise NotAllowed("The database has changed since this SQL was rehearsed. "
                                      "Rehearse it again.")
                 return entry
@@ -143,7 +158,7 @@ class Service:
         return await apply_change(dsn, sql, stopwatch(), self.cfg.change_limit)
 
     def _check_key(self, key):
-        if not secrets.compare_digest(key or "", self.reviewer_key):
+        if not secrets.compare_digest((key or "").encode(), self.reviewer_key.encode()):
             raise NotAllowed("Only the reviewer can do that.")
 
     async def waiting(self):

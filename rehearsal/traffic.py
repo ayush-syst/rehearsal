@@ -23,6 +23,7 @@ CHECKOUT = (
 PAY = "insert into payments (order_id, amount, provider) values (%s, %s, 'card')"
 MARK_PAID = "update orders set status = 'paid' where id = %s"
 PROFILE = "select id, email, full_name from customers where id = %s"
+ADDS = {CHECKOUT: "orders", PAY: "payments"}
 
 
 @dataclass
@@ -39,6 +40,7 @@ class Customers:
         self.orders, self.customers = orders, customers
         self.random = random.Random(seed)
         self.requests = []
+        self.added = {"orders": 0, "payments": 0}
         self.idle = asyncio.Queue()
         self.open = []
         self.stopping = False
@@ -77,6 +79,8 @@ class Customers:
         try:
             for sql, args in steps:
                 await conn.execute(sql, args)
+                if sql in ADDS:
+                    self.added[ADDS[sql]] += 1
         except psycopg.Error as e:
             request.error = f"{e.sqlstate}: {str(e).splitlines()[0]}"
         finally:

@@ -30,8 +30,8 @@ class Config:
 
     @property
     def practice_role(self):
-        """Changes run on a copy as this role. It may alter the shop's tables, but it is not
-        the shop's role, whose settings are shared with the real database."""
+        """Changes run on a copy as this role. It owns the tables there and has no rights
+        anywhere else."""
         return f"{self.database}_rehearsal"
 
     def dsn(self, database, user=None, app="rehearsal"):

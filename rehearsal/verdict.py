@@ -38,7 +38,10 @@ def judge(report, ok_wait, expected_drops=frozenset()):
     if seen["waited"]:
         people = f"{seen['waited']} of {seen['requests']} customer requests waited more than " \
                  f"{ok_wait:g} s, the longest {seen['longest_wait']:g} s."
-        if watch["change_queued"] >= watch["change_blocked_customers"]:
+        if not watch["change_queued"] and not watch["change_blocked_customers"]:
+            fail("slow", f"The database was too busy with the change to answer in time. {people}",
+                 **seen)
+        elif watch["change_queued"] >= watch["change_blocked_customers"]:
             fail("lock_queue",
                  f"The change stood in line behind the warehouse report for "
                  f"{watch['change_queued']:g} s, and every customer had to stand behind it. {people}",

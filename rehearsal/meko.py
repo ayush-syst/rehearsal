@@ -122,7 +122,7 @@ class Meko:
         await self.call(
             "conversation_add_message", conversation_id=change, agent_id=agent,
             input=report["sql"], output=verdict_text, reasoning=report["why"] or None,
-            plan=[s["sql"].splitlines()[0][:120] for s in report["statements"][:4]],
+            plan=[s["sql"].partition("\n")[0][:120] for s in report["statements"][:4]],
             metadata={"run": report["id"], "artifact": stored["content_hash"],
                       "passed": report["verdict"]["passed"]},
         )

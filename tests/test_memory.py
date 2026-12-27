@@ -36,6 +36,10 @@ async def fake_run(cfg, sql, **_):
     return canned(sql, "lock_timeout" in sql)
 
 
+async def always_fails(cfg, sql, **_):
+    return canned(sql, False)
+
+
 @pytest.fixture
 def service(tmp_path, meko):
     from conftest import small_config
@@ -147,3 +151,34 @@ async def test_m10_a_trial_is_never_remembered_or_merged(service):
         service.check(GOOD)
     assert (await service.rehearse("agent-one", change, GOOD, ""))["note"]
     service.check(GOOD)
+    service.run = always_fails
+    await service.rehearse("agent-one", change, GOOD, "", trial=True)
+    with pytest.raises(NotAllowed, match="did not pass"):
+        service.check(GOOD)
+
+
+async def test_l5_a_release_during_a_run_makes_its_pass_old(service):
+    change = (await service.brief("agent-one", "Gift notes", ["orders"]))["change"]
+    quick = service.run
+
+    async def slow(cfg, sql, on_start, **rest):
+        on_start({}, None, None)
+        service._write("release", change="x", agent="y", sql_hash="z", released=True, error=None)
+        return await quick(cfg, sql, on_start=lambda *_: None, **rest)
+
+    service.run = slow
+    assert (await service.rehearse("agent-one", change, GOOD, ""))["passed"]
+    with pytest.raises(NotAllowed, match="changed since"):
+        service.check(GOOD)
+
+
+async def test_empty_sql_is_answered(service):
+    change = (await service.brief("agent-one", "Gift notes", ["orders"]))["change"]
+
+    async def nothing(cfg, sql, **_):
+        report = canned(sql, False)
+        report["statements"] = [{"sql": "", "start": 0, "end": 0, "error": "no SQL"}]
+        return report
+
+    service.run = nothing
+    assert not (await service.rehearse("agent-one", change, "", ""))["passed"]

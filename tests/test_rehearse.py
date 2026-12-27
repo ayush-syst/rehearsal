@@ -1,8 +1,10 @@
-"""R1 to R10 in SPEC.md, against a real Postgres."""
+"""R1 to R12 in SPEC.md, against a real Postgres."""
 
+import psycopg
 import pytest
 from conftest import SHOP, query, small_config
 
+from rehearsal.copies import copy, fresh_copy
 from rehearsal.rehearse import rehearse
 
 ADD = "alter table orders add column gift_note text;"
@@ -99,3 +101,35 @@ async def test_r9_a_half_built_index_is_reported(cfg):
 async def test_r10_an_unfinished_transaction_fails(cfg):
     report = await rehearse(cfg, "begin;\n" + PATIENT + "create table wishes (id int);")
     assert "never committed" in report["verdict"]["reasons"][0]["error"]
+
+
+async def test_r11_customers_do_not_hide_deleted_rows(cfg):
+    assert "data_lost" in codes(await rehearse(cfg, "delete from payments where id <= 3;"))
+
+
+async def test_r12_no_sql_is_not_a_pass(cfg):
+    assert codes(await rehearse(cfg, "-- nothing yet")) == ["sql_error"]
+
+
+async def test_a_renamed_table_is_not_lost(cfg):
+    assert "data_lost" not in codes(
+        await rehearse(cfg, "alter table products rename to catalog;"))
+
+
+async def test_r8_the_practice_role_has_no_rights_of_the_shop_role(cfg):
+    async with await psycopg.AsyncConnection.connect(cfg.dsn(cfg.database, cfg.pg_role)) as shop:
+        report = await rehearse(
+            cfg, "select pg_terminate_backend(pid) from pg_stat_activity "
+                 f"where pid = {shop.info.backend_pid};")
+        assert codes(report) == ["sql_error"]
+        await shop.execute("select 1")
+
+
+async def test_a_copy_left_by_a_killed_run_is_cleaned_up(cfg):
+    left = f"{cfg.database}_copy_left"
+    await copy(cfg, cfg.snapshot, left)
+    async with fresh_copy(cfg):
+        pass
+    async with await psycopg.AsyncConnection.connect(cfg.dsn("postgres")) as conn:
+        found = await conn.execute("select from pg_database where datname = %s", (left,))
+        assert await found.fetchone() is None

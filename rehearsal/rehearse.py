@@ -19,9 +19,9 @@ LOCK_TIMEOUT = "55P03"
 FACTS = """
 select (select max(id) from orders), (select max(id) from customers)
 """
-# Columns are followed by number, so a rename is not mistaken for a drop.
+# Tables and columns are followed by number, so a rename is not mistaken for a drop.
 COLUMNS = """
-select c.relname, a.attnum, a.attname
+select c.oid::int8, c.relname, a.attnum, a.attname
 from pg_attribute a join pg_class c on c.oid = a.attrelid
 where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
   and a.attnum > 0 and not a.attisdropped
@@ -64,7 +64,11 @@ async def apply_change(dsn, script, clock, limit):
     deadline = clock() + limit
 
     async def run():
-        for unit in sqltext.units(sqltext.split(script)):
+        units = sqltext.units(sqltext.split(script))
+        if not units:
+            log.append({"sql": script, "start": clock(), "end": clock(), "tries": 0,
+                        "error": "there is no SQL statement in the script"})
+        for unit in units:
             entry = {"sql": "\n".join(f"{s};" for s in unit), "start": clock(), "tries": 0}
             log.append(entry)
             while True:
@@ -83,7 +87,7 @@ async def apply_change(dsn, script, clock, limit):
                     entry["end"] = clock()
                     entry["error"] = error_text(e)
                     return
-        if log and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+        if units and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
             log[-1]["error"] = "the script opened a transaction and never committed it"
 
     try:
@@ -115,7 +119,7 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
         as_admin = cfg.dsn(name)
         [(orders, customers)] = await _fetch(as_admin, FACTS)
         before = await _fetch(as_admin, COLUMNS)
-        rows_before = await _count_rows(as_admin, {t for t, _, _ in before})
+        rows_before = await _count_rows(as_admin, {t for _, t, _, _ in before})
 
         clock = stopwatch()
         watcher = Watcher(cfg.dsn(name, app="watcher"), clock)
@@ -148,7 +152,7 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
             await asyncio.gather(reporting, return_exceptions=True)
 
         after = await _fetch(as_admin, COLUMNS)
-        rows_after = await _count_rows(as_admin, {t for t, _, _ in after})
+        rows_after = await _count_rows(as_admin, {t for _, t, _, _ in after})
         report["broken_indexes"] = [
             {"index": i, "table": t} for i, t in await _fetch(as_admin, BROKEN_INDEXES)
         ]
@@ -161,9 +165,18 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
         [round(r.at, 3), None if r.took is None else round(r.took, 4), r.kind, r.error]
         for r in people.requests
     ]
-    report["rows"] = {t: [n, rows_after.get(t)] for t, n in rows_before.items()}
-    kept = {(t, n) for t, n, _ in after}
-    report["dropped_columns"] = sorted(f"{t}.{c}" for t, n, c in before if (t, n) not in kept)
+    # Rows the customers added count too, or they would hide rows the change deleted.
+    # A table may also be swapped for a new one with the same name.
+    name_now = {oid: t for oid, t, _, _ in after}
+    report["rows"] = {
+        t: [rows_before[t] + people.added.get(t, 0),
+            max((rows_after[now] for now in {name_now.get(oid), t} if now in rows_after),
+                default=None)]
+        for oid, t in {(oid, t) for oid, t, _, _ in before}
+    }
+    kept = {(oid, n) for oid, _, n, _ in after} | {(t, c) for _, t, _, c in after}
+    report["dropped_columns"] = sorted(
+        f"{t}.{c}" for oid, t, n, c in before if (oid, n) not in kept and (t, c) not in kept)
     report["verdict"] = judge(report, cfg.longest_ok_wait, set(expected_drops))
     return report
 
