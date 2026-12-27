@@ -1,0 +1,30 @@
+[project]
+name = "rehearsal"
+version = "0.1.0"
+description = "Coding agents practise database changes on a copy, and share what they learn."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+    "mcp>=1.12",
+    "psycopg[binary]>=3.2",
+]
+
+[project.scripts]
+rehearsal = "rehearsal.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-xdist>=3.6", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-n 4"
+
+[tool.ruff]
+line-length = 100

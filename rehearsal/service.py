@@ -1,0 +1,148 @@
+"""What agents and the reviewer can do. The MCP tools and the web page both go through here."""
+
+import asyncio
+import json
+import secrets
+import uuid
+from datetime import UTC, datetime
+
+from .meko import MekoError
+from .notes import write_note
+from .rehearse import apply_change, rehearse, report_bytes, sql_hash
+from .traffic import stopwatch
+
+
+class NotAllowed(Exception):
+    pass
+
+
+class Service:
+    def __init__(self, cfg, memory, run=rehearse):
+        self.cfg, self.memory, self.run = cfg, memory, run
+        self.reviewer_key = secrets.token_urlsafe(16)
+        # Two runs at once would slow each other down and spoil the timings.
+        self.one_at_a_time = asyncio.Lock()
+        self.live = None
+        (cfg.data_dir / "runs").mkdir(parents=True, exist_ok=True)
+        self.journal_file = cfg.data_dir / "journal.jsonl"
+
+    def journal(self):
+        if not self.journal_file.exists():
+            return []
+        lines = self.journal_file.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines]
+
+    def _write(self, kind, **entry):
+        entry = {"kind": kind, "at": datetime.now(UTC).isoformat(timespec="seconds"), **entry}
+        with self.journal_file.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
+
+    def report(self, run_id):
+        return json.loads((self.cfg.data_dir / "runs" / f"{run_id}.json").read_bytes())
+
+    async def brief(self, agent, task, tables=()):
+        tables = list(tables)
+        notes, passages, memory = [], [], "on"
+        change = uuid.uuid4().hex
+        try:
+            change = await self.memory.start_change(agent, task)
+            question = f"{task}. Tables: {', '.join(tables)}" if tables else task
+            notes, passages = await self.memory.look_up(agent, change, question)
+        except MekoError:
+            memory = "off"
+        self._write("brief", change=change, agent=agent, task=task, tables=tables,
+                    notes=[n["id"] for n in notes])
+        return {"change": change, "notes": notes, "documents": passages, "memory": memory}
+
+    async def rehearse(self, agent, change, sql, why="", drops=()):
+        mine = [e for e in self.journal() if e.get("change") == change]
+        start = next((e for e in mine if e["kind"] == "brief"), {"task": "", "tables": []})
+
+        async with self.one_at_a_time:
+            try:
+                report = await self.run(self.cfg, sql, task=start["task"], agent=agent,
+                                        expected_drops=drops, on_start=self._watch)
+            finally:
+                self.live = None
+        report |= {"change": change, "why": why}
+        body = report_bytes(report)
+        (self.cfg.data_dir / "runs" / f"{report['id']}.json").write_bytes(body)
+
+        verdict = report["verdict"]
+        reasons = [r["text"] for r in verdict["reasons"]]
+        runs = [e for e in mine if e["kind"] == "run"]
+        failed = [e["run"] for e in runs if not e["passed"]]
+        note = None
+        if verdict["passed"] and failed and not any(e["note"] for e in runs):
+            note = write_note(start["task"], start["tables"],
+                              [self.report(r) for r in failed], report)
+        artifact, saved = None, True
+        try:
+            artifact = await self.memory.save_draft(
+                agent, change, report, body,
+                "Passed." if verdict["passed"] else "Failed. " + " ".join(reasons))
+            if note:
+                await self.memory.save_note(
+                    agent, change, note,
+                    {"tables": start["tables"], "passed_run": report["id"], "failed_runs": failed})
+        except MekoError:
+            saved, note = False, None
+
+        self._write("run", change=change, run=report["id"], agent=agent, task=start["task"],
+                    sql_hash=report["sql_hash"], passed=verdict["passed"], reasons=reasons,
+                    customers=verdict["customers"], note=bool(note))
+        return {"run": report["id"], "passed": verdict["passed"], "reasons": reasons,
+                "customers": verdict["customers"], "saved": saved, "artifact": artifact,
+                "note": note}
+
+    def _watch(self, report, people, clock):
+        self.live = (report, people, clock)
+
+    async def release(self, agent, change, sql):
+        async with self.one_at_a_time:
+            self._check_rehearsed(sql_hash(sql))
+            log = await self._apply(self.cfg.database, sql)
+            error = next((s["error"] for s in log if s.get("error")), None)
+            self._write("release", change=change, agent=agent, sql_hash=sql_hash(sql),
+                        released=error is None, error=error)
+            if error:
+                return {"released": False, "reason": f"The real database refused it: {error}. "
+                        "Run `rehearsal snapshot` before the next rehearsal."}
+            await self._apply(self.cfg.snapshot, sql)
+        return {"released": True, "reason": "It passed its rehearsal."}
+
+    def _check_rehearsed(self, wanted):
+        changed_since = False
+        for entry in reversed(self.journal()):
+            if entry["kind"] == "release":
+                changed_since = True
+            elif entry["kind"] == "run" and entry["sql_hash"] == wanted:
+                if not entry["passed"]:
+                    raise NotAllowed("This SQL did not pass its last rehearsal.")
+                if changed_since:
+                    raise NotAllowed("The database has changed since this SQL was rehearsed. "
+                                     "Rehearse it again.")
+                return
+        raise NotAllowed("This exact SQL has not been rehearsed.")
+
+    async def _apply(self, database, sql):
+        dsn = self.cfg.dsn(database, self.cfg.pg_role, "change")
+        return await apply_change(dsn, sql, stopwatch(), self.cfg.change_limit)
+
+    def _check_key(self, key):
+        if not secrets.compare_digest(key or "", self.reviewer_key):
+            raise NotAllowed("Only the reviewer can do that.")
+
+    async def waiting(self):
+        return await self.memory.waiting()
+
+    async def approved(self):
+        return await self.memory.approved()
+
+    async def approve(self, note_id, key):
+        self._check_key(key)
+        await self.memory.approve(note_id)
+
+    async def reject(self, note_id, key):
+        self._check_key(key)
+        await self.memory.reject(note_id)

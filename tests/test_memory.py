@@ -1,0 +1,123 @@
+"""M1 to M8 in SPEC.md, against a real Meko. The runs are canned so these stay quick."""
+
+import base64
+import hashlib
+import json
+
+import pytest
+
+from rehearsal.meko import Meko
+from rehearsal.rehearse import sql_hash
+from rehearsal.service import NotAllowed, Service
+from rehearsal.verdict import judge
+
+BAD = "alter table orders add column gift_note text;"
+GOOD = "set lock_timeout = '300ms';\n" + BAD
+
+
+def canned(sql, passed):
+    slow = [] if passed else [[3.0, 5.18, "checkout", None]] * 246
+    report = {
+        "id": hashlib.sha256(sql.encode()).hexdigest()[:10],
+        "sql": sql, "sql_hash": sql_hash(sql), "agent": "", "task": "",
+        "started_at": "2030-01-01T00:00:00+00:00",
+        "requests": [[0.1, 0.002, "look up order", None]] * 275 + slow,
+        "statements": [{"sql": sql, "start": 2, "end": 2.1, "tries": 1}],
+        "watch": {"change_queued": 0 if passed else 5.11, "change_blocked_customers": 0,
+                  "most_customers_stuck": 0, "locks": {"orders": {"AccessExclusiveLock": 0.05}}},
+        "rows": {"orders": [4_000_000, 4_000_010]}, "dropped_columns": [], "broken_indexes": [],
+    }
+    report["verdict"] = judge(report, 1.0)
+    return report
+
+
+async def fake_run(cfg, sql, **_):
+    return canned(sql, "lock_timeout" in sql)
+
+
+@pytest.fixture
+def service(tmp_path, meko):
+    from conftest import small_config
+    return Service(small_config(tmp_path), meko, run=fake_run)
+
+
+async def learn(service, agent="agent-one"):
+    change = (await service.brief(agent, "Let customers leave a gift note", ["orders"]))["change"]
+    await service.rehearse(agent, change, BAD, "A nullable column needs no rewrite.")
+    return change, await service.rehearse(agent, change, GOOD, "Give up quickly, try again.")
+
+
+async def test_m1_and_m5_agents_see_only_approved_notes(service):
+    await learn(service)
+    task = ("agent-two", "Add a delivery window to orders", ["orders"])
+    assert (await service.brief(*task))["notes"] == []
+
+    [note] = await service.waiting()
+    await service.approve(note["id"], service.reviewer_key)
+    [shown] = (await service.brief(*task))["notes"]
+    assert "lock_timeout" in shown["text"]
+    assert shown["by"] == "agent-one"
+    assert await service.waiting() == []
+
+    await learn(service, "agent-three")
+    [note] = await service.waiting()
+    await service.reject(note["id"], service.reviewer_key)
+    assert await service.waiting() == []
+    assert len((await service.brief(*task))["notes"]) == 1
+
+
+async def test_m2_a_note_carries_the_measured_numbers(service):
+    _, result = await learn(service)
+    [note] = await service.waiting()
+    assert result["note"] == note["text"]
+    for measured in ("orders", "5.11 s", "246 of 521", "5.18 s", GOOD):
+        assert measured in note["text"]
+
+
+async def test_m2_one_note_per_change_even_if_it_is_rehearsed_again(service):
+    change, _ = await learn(service)
+    await service.rehearse("agent-one", change, GOOD, "Once more.")
+    assert len(await service.waiting()) == 1
+
+
+async def test_m3_no_note_when_the_first_draft_passes(service):
+    change = (await service.brief("agent-one", "Gift notes", ["orders"]))["change"]
+    result = await service.rehearse("agent-one", change, GOOD, "")
+    assert result["passed"] and result["note"] is None
+    assert await service.waiting() == []
+
+
+async def test_m4_approval_needs_the_key(service):
+    await learn(service)
+    [note] = await service.waiting()
+    for key in ("", "wrong", None):
+        with pytest.raises(NotAllowed):
+            await service.approve(note["id"], key)
+        with pytest.raises(NotAllowed):
+            await service.reject(note["id"], key)
+    assert len(await service.waiting()) == 1
+
+
+async def test_m6_and_m7_reports_and_reasoning_are_kept(service, meko):
+    change, result = await learn(service)
+    stored = await meko.call(
+        "artifact_get", content_hash=result["artifact"], conversation_id=change
+    )
+    body = base64.b64decode(stored["content_base64"])
+    assert hashlib.sha256(body).hexdigest() == stored["content_hash"].removeprefix("sha256:")
+    assert json.loads(body)["sql"] == GOOD
+
+    talk = await meko.call("conversation_get", conversation_id=change, agent_id="agent-one",
+                           include_messages=True)
+    turns = json.dumps(talk["messages"])
+    assert "A nullable column needs no rewrite." in turns
+    assert "Give up quickly, try again." in turns
+
+
+async def test_m8_without_meko_the_verdict_still_comes(tmp_path):
+    from conftest import small_config
+    service = Service(small_config(tmp_path), Meko("http://127.0.0.1:9", ""), run=fake_run)
+    brief = await service.brief("agent-one", "Gift notes", ["orders"])
+    assert brief["memory"] == "off" and brief["notes"] == []
+    result = await service.rehearse("agent-one", brief["change"], BAD, "")
+    assert not result["passed"] and result["saved"] is False
