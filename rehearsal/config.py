@@ -34,6 +34,11 @@ class Config:
         anywhere else."""
         return f"{self.database}_rehearsal"
 
+    def careful_dsn(self, database, app="rehearsal"):
+        """For the admin in a database where a change has run. Without this path, an operator
+        or function that the change left in `public` could run with the admin's rights."""
+        return self.dsn(database, app=app) + " options='-c search_path=pg_catalog'"
+
     def dsn(self, database, user=None, app="rehearsal"):
         return (
             f"host={self.pg_host} port={self.pg_port} dbname={database} "

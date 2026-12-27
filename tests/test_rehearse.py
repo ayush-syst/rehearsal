@@ -1,4 +1,4 @@
-"""R1 to R12 in SPEC.md, against a real Postgres."""
+"""R1 to R13 in SPEC.md, against a real Postgres."""
 
 import psycopg
 import pytest
@@ -133,3 +133,17 @@ async def test_a_copy_left_by_a_killed_run_is_cleaned_up(cfg):
     async with await psycopg.AsyncConnection.connect(cfg.dsn("postgres")) as conn:
         found = await conn.execute("select from pg_database where datname = %s", (left,))
         assert await found.fetchone() is None
+
+
+async def test_r13_a_planted_operator_does_not_run_as_admin(cfg):
+    planted = """
+create function same_schema(oid, regnamespace) returns boolean language plpgsql as $$
+begin
+    if (select rolsuper from pg_roles where rolname = current_user) then
+        raise exception 'ran as admin';
+    end if;
+    return $1 = $2::oid;
+end $$;
+create operator public.= (leftarg = oid, rightarg = regnamespace, function = same_schema);
+"""
+    assert "sql_error" not in codes(await rehearse(cfg, planted))

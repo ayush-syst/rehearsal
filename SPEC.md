@@ -20,6 +20,7 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **R9** A failed `create index concurrently` is reported as a broken index.
 - **R11** A few deleted rows are noticed, even though customers add rows in the meantime.
 - **R12** A script with no SQL in it fails.
+- **R13** Nothing a change leaves in the copy can run with the admin's rights.
 - **R10** A script that opens a transaction and never commits it fails.
 
 ## Remembering

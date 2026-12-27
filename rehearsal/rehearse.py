@@ -17,7 +17,7 @@ from .watch import Watcher
 LOCK_TIMEOUT = "55P03"
 
 FACTS = """
-select (select max(id) from orders), (select max(id) from customers)
+select (select max(id) from public.orders), (select max(id) from public.customers)
 """
 # Tables and columns are followed by number, so a rename is not mistaken for a drop.
 COLUMNS = """
@@ -27,8 +27,10 @@ where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
   and a.attnum > 0 and not a.attisdropped
 """
 BROKEN_INDEXES = """
-select i.indexrelid::regclass::text, i.indrelid::regclass::text
-from pg_index i where not i.indisvalid and i.indislive
+select index.relname, tab.relname
+from pg_index i join pg_class index on index.oid = i.indexrelid
+join pg_class tab on tab.oid = i.indrelid
+where not i.indisvalid and i.indislive
 """
 
 
@@ -50,7 +52,8 @@ async def _count_rows(dsn, tables):
     counts = {}
     async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as conn:
         for table in sorted(tables):
-            query = psycopg.sql.SQL("select count(*) from {}").format(psycopg.sql.Identifier(table))
+            query = psycopg.sql.SQL("select count(*) from {}").format(
+                psycopg.sql.Identifier("public", table))
             counts[table] = (await (await conn.execute(query)).fetchone())[0]
     return counts
 
@@ -116,13 +119,13 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
     async with turn(cfg), fresh_copy(cfg) as name:
         as_change = cfg.dsn(name, cfg.practice_role, "change")
         # The checks run as admin, because a change may alter the settings of its own role.
-        as_admin = cfg.dsn(name)
+        as_admin = cfg.careful_dsn(name)
         [(orders, customers)] = await _fetch(as_admin, FACTS)
         before = await _fetch(as_admin, COLUMNS)
         rows_before = await _count_rows(as_admin, {t for _, t, _, _ in before})
 
         clock = stopwatch()
-        watcher = Watcher(cfg.dsn(name, app="watcher"), clock)
+        watcher = Watcher(cfg.careful_dsn(name, "watcher"), clock)
         people = Customers(
             cfg.dsn(name, cfg.practice_role, "customer"),
             cfg.requests_per_second, cfg.connections, clock, orders, customers,

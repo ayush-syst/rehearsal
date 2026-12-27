@@ -101,3 +101,6 @@ pass. All runs are kept, including the ones that do not help our case.
 
 - Local Meko and local Postgres are the default, so anyone can run this for free.
 - The traffic is simulated. It is written to look like the shop's own queries.
+- The cage is for SQL, not for a hostile program on the same computer. An agent with a shell could
+  run `rehearsal release` or read Meko's token itself. Where that matters, run Rehearsal on another
+  machine and give agents only the MCP address.
