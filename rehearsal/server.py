@@ -101,10 +101,9 @@ def build(service):
     async def live(_):
         if not service.live:
             return JSONResponse(None)
-        report, people, clock = service.live
-        now = clock()
+        about, report, people, clock = service.live
         return JSONResponse({
-            **{k: v for k, v in report.items() if k != "requests"}, "now": round(now, 3),
+            **about, **report, "now": round(clock(), 3),
             "requests": [[round(r.at, 3), None if r.took is None else round(r.took, 4),
                           r.kind, r.error] for r in people.requests],
         })

@@ -38,6 +38,20 @@ async def test_l1_to_l4_only_the_sql_that_passed_is_released(service):
     assert "gift_note" in columns(service.cfg)
 
 
+async def test_g1_a_git_hook_can_ask_whether_a_file_may_be_merged(service, tmp_path):
+    from rehearsal.cli import check_files
+    good, bad, unknown = (tmp_path / n for n in ("good.sql", "bad.sql", "unknown.sql"))
+    for file, sql in ((good, GOOD), (bad, BAD), (unknown, OTHER)):
+        file.write_text(sql + "\n")
+    await service.rehearse("a", "c", GOOD, "")
+    await service.rehearse("a", "c", BAD, "")
+    assert check_files(service, [good]) == 0
+    assert check_files(service, [good, bad]) == 1
+    assert check_files(service, [unknown]) == 1
+    await service.release("a", "c", GOOD)
+    assert check_files(service, [good]) == 0
+
+
 async def test_l5_and_l6_a_release_changes_what_later_changes_run_on(service):
     await service.rehearse("a", "c1", GOOD, "")
     await service.rehearse("b", "c2", OTHER, "")

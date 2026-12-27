@@ -56,9 +56,12 @@ class Service:
         mine = [e for e in self.journal() if e.get("change") == change]
         start = next((e for e in mine if e["kind"] == "brief"), {"task": "", "tables": []})
 
+        def show(report, people, clock):
+            self.live = (report | {"change": change, "why": why}, report, people, clock)
+
         try:
             report = await self.run(self.cfg, sql, task=start["task"], agent=agent,
-                                    expected_drops=drops, on_start=self._watch)
+                                    expected_drops=drops, on_start=show)
         finally:
             self.live = None
         report |= {"change": change, "why": why}
@@ -92,9 +95,6 @@ class Service:
                 "customers": verdict["customers"], "saved": saved, "artifact": artifact,
                 "note": note}
 
-    def _watch(self, report, people, clock):
-        self.live = (report, people, clock)
-
     async def release(self, agent, change, sql):
         async with turn(self.cfg):
             self._check_rehearsed(sql_hash(sql))
@@ -121,6 +121,13 @@ class Service:
                                      "Rehearse it again.")
                 return
         raise NotAllowed("This exact SQL has not been rehearsed.")
+
+    def check(self, sql):
+        """For a git hook: fine if this SQL was released already, or passed and still counts."""
+        wanted = sql_hash(sql)
+        if not any(e["kind"] == "release" and e["released"] and e["sql_hash"] == wanted
+                   for e in self.journal()):
+            self._check_rehearsed(wanted)
 
     async def _apply(self, database, sql):
         dsn = self.cfg.dsn(database, self.cfg.pg_role, "change")

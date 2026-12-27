@@ -43,6 +43,11 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **L5** After a release, the next rehearsal starts from the new schema.
 - **L6** After a release, earlier rehearsals no longer count. They ran on the old schema.
 
+## Merging
+
+- **G1** `rehearsal check FILE` succeeds only if the SQL in every file passed its last
+  rehearsal, or has been released. It is meant for a git hook or a build.
+
 ## End to end
 
 - **E1** One agent fails, fixes its change and leaves a note. A person approves it. A second

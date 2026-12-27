@@ -1,1 +1,69 @@
-<!doctype html><title>Rehearsal</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rehearsal</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="name" href="#">Rehearsal</a>
+  <nav>
+    <button data-view="changes" aria-pressed="true">Changes</button>
+    <button data-view="notes" aria-pressed="false">Notes <span id="waiting-count"></span></button>
+  </nav>
+  <p id="state" role="status"></p>
+</header>
+
+<main id="changes">
+  <aside>
+    <h2>Changes</h2>
+    <ol id="change-list"></ol>
+  </aside>
+  <article id="change"></article>
+</main>
+
+<main id="notes" hidden>
+  <section>
+    <h2>Waiting for you</h2>
+    <p class="hint" id="key-hint"></p>
+    <ul id="notes-waiting" class="notes"></ul>
+  </section>
+  <section>
+    <h2>Shared with every agent</h2>
+    <ul id="notes-approved" class="notes"></ul>
+  </section>
+</main>
+
+<template id="draft">
+  <section class="draft">
+    <h3></h3>
+    <p class="outcome"></p>
+    <div class="player">
+      <button class="play">Play</button>
+      <input type="range" min="0" max="1000" value="1000" aria-label="Time in the run">
+      <p class="now"></p>
+    </div>
+    <figure>
+      <canvas></canvas>
+      <div class="tip" hidden></div>
+      <figcaption></figcaption>
+    </figure>
+    <div class="reasons"></div>
+    <h4>The SQL</h4>
+    <pre class="sql"></pre>
+    <h4>Why the agent wrote it this way</h4>
+    <p class="why"></p>
+    <details>
+      <summary>Numbers</summary>
+      <table><thead><tr><th>Request</th><th>Sent</th><th>Longest wait</th><th>Failed</th></tr></thead>
+      <tbody></tbody></table>
+    </details>
+  </section>
+</template>
+
+<script type="module" src="page.js"></script>
+</body>
+</html>

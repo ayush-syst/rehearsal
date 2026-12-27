@@ -129,10 +129,13 @@ async def rehearse(cfg, script, task="", agent="", expected_drops=(), on_start=N
             watching = asyncio.create_task(watcher.run())
             shopping = asyncio.create_task(people.shop())
             await asyncio.sleep(cfg.warm_up / 2)
+            report["warehouse_report"] = [round(clock(), 2), None]
             reporting = asyncio.create_task(
                 warehouse_report(cfg.dsn(name, cfg.practice_role, "report"), cfg.report_seconds)
             )
             await asyncio.sleep(cfg.warm_up / 2)
+            reporting.add_done_callback(
+                lambda _: report["warehouse_report"].__setitem__(1, round(clock(), 2)))
             report["change_start"] = round(clock(), 3)
             log = await apply_change(as_change, script, clock, cfg.change_limit)
             report["change_end"] = round(clock(), 3)

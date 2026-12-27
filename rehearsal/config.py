@@ -25,7 +25,7 @@ class Config:
     warm_up: float = 2.0
     cool_down: float = 1.5
     report_seconds: float = 6.0
-    change_limit: float = 90.0
+    change_limit: float = 120.0
     longest_ok_wait: float = 1.0
 
     @property

@@ -3,7 +3,7 @@
 ## The problem
 
 Coding agents write database changes all day. A linter can tell them the rules of
-Postgres. It cannot tell them that *this* `orders` table has four million rows, that a
+Postgres. It cannot tell them that *this* `orders` table has two million rows, that a
 warehouse report holds a lock on it for six seconds, or that the 2019 import left rows
 with no currency. Teams learn those things from outages, one at a time, and the next
 agent starts from zero.

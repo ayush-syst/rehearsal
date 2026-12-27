@@ -13,7 +13,7 @@ HERE = Path(__file__).parent
 MARK = "Corner Shop demo"
 
 
-async def open_shop(cfg, orders=4_000_000):
+async def open_shop(cfg, orders=2_000_000):
     """Build the shop from nothing and take the first snapshot."""
     name, role = sql.Identifier(cfg.database), sql.Identifier(cfg.pg_role)
     async with await psycopg.AsyncConnection.connect(cfg.dsn("postgres"), autocommit=True) as conn:

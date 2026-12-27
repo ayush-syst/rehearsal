@@ -47,8 +47,9 @@ class Watcher:
 
     def summary(self):
         """Seconds the change queued behind the report, seconds it blocked customers itself,
-        the most customers stuck at once, and the locks it took."""
+        the most customers stuck at once, the locks it took, and when it was in the queue."""
         queued = blocking = 0.0
+        in_line = []
         most_stuck, locks = 0, {}
         for i, (at, waiting, held) in enumerate(self.samples):
             nxt = self.samples[i + 1][0] if i + 1 < len(self.samples) else at + self.every
@@ -58,6 +59,10 @@ class Watcher:
             most_stuck = max(most_stuck, stuck)
             if change_queues:
                 queued += span
+                if in_line and at - in_line[-1][1] < self.every * 2:
+                    in_line[-1][1] = round(at + span, 2)
+                else:
+                    in_line.append([round(at, 2), round(at + span, 2)])
             elif stuck:
                 blocking += span
             for table, mode, granted in held:
@@ -68,5 +73,6 @@ class Watcher:
             "change_queued": round(queued, 2),
             "change_blocked_customers": round(blocking, 2),
             "most_customers_stuck": most_stuck,
+            "in_line": in_line,
             "locks": {t: {m: round(s, 2) for m, s in ms.items()} for t, ms in locks.items()},
         }

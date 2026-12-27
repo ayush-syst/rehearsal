@@ -1,0 +1,196 @@
+"""Does a note written after one agent's mistake help a different agent?
+
+    uv run python experiments/compare.py learn  --agent claude-code
+    uv run python experiments/compare.py follow --agent opencode --times 3
+
+`learn` gives the first agent the "learn" tickets and approves every note it leaves.
+`follow` gives the second agent the "follow" tickets twice: with an empty memory, and with
+those notes. Both get the same prompt, the same tools and the same team document. Every session
+is added to results.jsonl, whatever its outcome. A session that is already there is skipped, so
+the script can be stopped and started again.
+"""
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+import httpx
+
+from rehearsal.config import Config
+
+HERE = Path(__file__).parent
+RESULTS = HERE / "results.jsonl"
+DOCUMENT = HERE.parent / "docs" / "shop" / "about-the-shop.md"
+PORTS = {"empty": 8811, "notes": 8812}
+
+PROMPT = """Ticket: {text}
+
+The database schema is in schema.sql. Database changes here go through the rehearsal tools: \
+practise the change until it passes. Do not release it, a person will do that. When it passes, \
+reply with the final SQL and one sentence on what you learned."""
+
+
+def command(agent, model, port, prompt, folder):
+    url = f"http://127.0.0.1:{port}/mcp"
+    if agent == "claude-code":
+        servers = {"mcpServers": {"rehearsal": {"type": "http", "url": url, "timeout": 300000}}}
+        return [
+            os.environ.get("CLAUDE", "claude"), "-p", prompt, "--model", model or "sonnet",
+            "--mcp-config", json.dumps(servers), "--strict-mcp-config", "--setting-sources", "",
+            "--allowedTools", "mcp__rehearsal__brief,mcp__rehearsal__rehearse,Read",
+            "--output-format", "json", "--no-session-persistence",
+        ]
+    (folder / "opencode.json").write_text(json.dumps({"mcp": {"rehearsal": {
+        "type": "remote", "url": url, "enabled": True, "timeout": 300000}}}))
+    return [
+        os.environ.get("OPENCODE", "opencode"), "run", "--standalone", "--auto", "--format", "json",
+        "-m", model or "opencode/big-pickle", prompt,
+    ]
+
+
+class Server:
+    """A Rehearsal server with a memory and a journal of its own."""
+
+    def __init__(self, port, name, data):
+        self.port, self.name, self.data = port, name, data
+        self.env = os.environ | {"REHEARSAL_DATA": str(data), "MEKO_DATAPACK": name}
+
+    async def __aenter__(self):
+        teach = await asyncio.create_subprocess_exec("rehearsal", "learn", str(DOCUMENT),
+                                                     env=self.env)
+        if await teach.wait():
+            sys.exit("Could not reach Meko.")
+        self.process = await asyncio.create_subprocess_exec(
+            "rehearsal", "serve", "--port", str(self.port), env=self.env,
+            stdout=asyncio.subprocess.PIPE)
+        while not (key := re.search(r"#key=(\S+)", (await self.process.stdout.readline()).decode())):
+            pass
+        self.key = key.group(1)
+        return self
+
+    async def __aexit__(self, *_):
+        self.process.terminate()
+        await self.process.wait()
+
+    async def journal(self):
+        async with httpx.AsyncClient() as http:
+            return (await http.get(f"http://127.0.0.1:{self.port}/api/journal")).json()
+
+    async def approve_all(self):
+        url = f"http://127.0.0.1:{self.port}/api/notes"
+        async with httpx.AsyncClient(timeout=60) as http:
+            waiting = (await http.get(url)).json()["waiting"]
+            for note in waiting:
+                done = await http.post(f"{url}/{note['id']}/approve",
+                                       headers={"x-reviewer-key": self.key})
+                done.raise_for_status()
+        return waiting
+
+
+def tokens(agent, output):
+    """Tokens the agent wrote, thinking included."""
+    try:
+        if agent == "claude-code":
+            reply = json.loads(output)
+            reply = reply[-1] if isinstance(reply, list) else reply
+            return sum(m["outputTokens"] for m in reply["modelUsage"].values())
+        total = 0
+        for line in output.splitlines():
+            if '"step_finish"' in line:
+                used = json.loads(line)["part"]["tokens"]
+                total += used["output"] + used["reasoning"]
+        return total
+    except (ValueError, KeyError):
+        return None
+
+
+async def session(server, agent, model, ticket, work, **labels):
+    folder = work / labels["arm"]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "schema.sql").write_text((work / "schema.sql").read_text())
+    seen = len(await server.journal())
+    started = time.time()
+    process = await asyncio.create_subprocess_exec(
+        *command(agent, model, server.port, PROMPT.format(text=ticket["text"]), folder),
+        cwd=folder, stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        out, err = await asyncio.wait_for(process.communicate(), 600)
+    except TimeoutError:
+        process.kill()
+        out, err = b"", b"stopped after 10 minutes"
+        await process.wait()
+    new = (await server.journal())[seen:]
+    runs = [{"id": e["run"], "passed": e["passed"], "reasons": e["reasons"], **e["customers"]}
+            for e in new if e["kind"] == "run"]
+    result = {
+        **labels, "ticket": ticket["id"], "related": ticket.get("related"), "agent": agent,
+        "model": model, "seconds": round(time.time() - started), "tokens":
+        tokens(agent, out.decode(errors="replace")), "asked_first": bool(new) and new[0]["kind"]
+        == "brief", "notes_shown": sorted({n for e in new if e["kind"] == "brief"
+                                           for n in e["notes"]}), "runs": runs,
+    }
+    if not runs:
+        result["problem"] = (err or out)[-300:].decode(errors="replace")
+    with RESULTS.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(result) + "\n")
+    drafts = " ".join("pass" if r["passed"] else f"FAIL({r['waited']}w {r['failed']}e)"
+                      for r in runs)
+    print(f"{labels['arm']:6} {ticket['id']:18} #{labels['time']} {result['seconds']:4}s  "
+          f"{drafts or 'no rehearsal'}", flush=True)
+
+
+def done_already():
+    if not RESULTS.exists():
+        return set()
+    rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()]
+    return {(r["group"], r["arm"], r["ticket"], r["time"]) for r in rows if r["runs"]}
+
+
+async def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("step", choices=["learn", "follow"])
+    parser.add_argument("--agent", choices=["claude-code", "opencode"], required=True)
+    parser.add_argument("--model")
+    parser.add_argument("--teacher", default="claude-code", help="whose notes to follow")
+    parser.add_argument("--times", type=int, default=3)
+    parser.add_argument("--work", type=Path, default=Path("/tmp/shop"))
+    args = parser.parse_args()
+
+    tickets = tomllib.loads((HERE / "tickets.toml").read_text(encoding="utf-8"))[args.step]
+    data = Config().data_dir / "experiments"
+    done = done_already()
+
+    if args.step == "learn":
+        group = f"learn:{args.agent}"
+        async with Server(PORTS["notes"], f"taught-by-{args.agent}", data / args.agent) as server:
+            for ticket in tickets:
+                if (group, "learn", ticket["id"], 1) not in done:
+                    await session(server, args.agent, args.model, ticket, args.work,
+                                  group=group, arm="learn", time=1)
+            for note in await server.approve_all():
+                print("\nApproved:\n" + note["text"])
+        return
+
+    group = f"{args.teacher}>{args.agent}"
+
+    async def one_arm(arm, name):
+        async with Server(PORTS[arm], name, data / f"{args.agent}-{arm}") as server:
+            for time_ in range(1, args.times + 1):
+                for ticket in tickets:
+                    if (group, arm, ticket["id"], time_) not in done:
+                        await session(server, args.agent, args.model, ticket, args.work,
+                                      group=group, arm=arm, time=time_)
+
+    await asyncio.gather(one_arm("empty", f"empty-for-{args.agent}"),
+                         one_arm("notes", f"taught-by-{args.teacher}"))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

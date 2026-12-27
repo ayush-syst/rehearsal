@@ -1,0 +1,26 @@
+from rehearsal.notes import write_note
+
+
+def run(sql, *reasons):
+    return {"sql": sql, "verdict": {"reasons": list(reasons)}}
+
+
+DUPLICATE = {"code": "sql_error", "text": "It stopped.", "error": "23505: not unique"}
+BROKEN = {"code": "broken_index", "text": "Half built.", "index": "i", "table": "customers"}
+LOST = {"code": "data_lost", "text": "37 rows disappeared from customers.", "table": "customers"}
+
+
+def test_each_thing_that_went_wrong_is_told_once():
+    note = write_note("One account per person", ["customers"], [
+        run("first", DUPLICATE, BROKEN), run("second", LOST, BROKEN), run("third", LOST),
+    ], run("works"))
+    assert note.count("Half built.") == note.count("37 rows") == 1
+    assert "second" in note and "third" not in note
+    assert note.startswith("customers: One account per person")
+    assert note.endswith("Worked:\nworks")
+
+
+def test_two_different_errors_are_both_told():
+    other = DUPLICATE | {"error": "0A000: a view uses it", "text": "A view uses it."}
+    note = write_note("t", [], [run("a", DUPLICATE), run("b", other)], run("c"))
+    assert "It stopped." in note and "A view uses it." in note
