@@ -172,6 +172,12 @@ async def test_l5_a_release_during_a_run_makes_its_pass_old(service):
         service.check(GOOD)
 
 
+async def test_m12_a_change_id_that_no_brief_gave_out_is_refused(service):
+    with pytest.raises(NotAllowed, match="Call `brief` first"):
+        await service.rehearse("agent-one", "0003_gift_note", GOOD, "")
+    assert service.journal() == []
+
+
 async def test_empty_sql_is_answered(service):
     change = (await service.brief("agent-one", "Gift notes", ["orders"]))["change"]
 

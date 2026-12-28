@@ -7,6 +7,7 @@ from typing import Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
 from starlette.applications import Starlette
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse
@@ -59,11 +60,15 @@ def build(service):
         drops: list[str] | None = None, trial: bool = False,
     ) -> dict[str, Any]:
         """Run SQL on a full copy of the database while customers are shopping. Returns whether it
-        passed, and if not, what happened to the customers. `why` is one or two sentences on
-        your reasoning. List tables or columns you drop on purpose in `drops`, as "orders" or
-        "orders.note". A statement that hits its own lock_timeout is tried again. Set `trial` to
-        true when you are only trying something out and this SQL is not the whole change."""
-        return await service.rehearse(agent_name(ctx), change, sql, why, drops or [], trial)
+        passed, and if not, what happened to the customers. `change` is the id that `brief`
+        returned. `why` is one or two sentences on your reasoning. List tables or columns you
+        drop on purpose in `drops`, as "orders" or "orders.note". A statement that hits its own
+        lock_timeout is tried again. Set `trial` to true when you are only trying something out
+        and this SQL is not the whole change."""
+        try:
+            return await service.rehearse(agent_name(ctx), change, sql, why, drops or [], trial)
+        except NotAllowed as e:
+            raise ToolError(str(e)) from e
 
     async def notes(_):
         try:

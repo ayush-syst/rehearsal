@@ -41,6 +41,8 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **M10** A run marked as a trial never becomes a note, and cannot be merged or released. It is
   not the whole change.
 - **M11** A brief also finds a note about the same kind of change on a different table.
+- **M12** Every rehearsal belongs to a brief. An agent that makes up a change id is told to ask for
+  a brief, and nothing is run or written down.
 
 ## Releasing
 

@@ -29,6 +29,8 @@ async def test_e1_one_agent_learns_a_person_approves_another_agent_is_told(servi
             "brief", {"task": "Gift notes on orders", "kind": "add a column",
                       "tables": ["orders"]})).structured_content
         assert brief["notes"] == []
+        made_up = await one.call_tool("rehearse", {"change": "0003", "sql": GOOD, "why": "trying"})
+        assert made_up.is_error and "Call `brief` first" in made_up.content[0].text
         for sql in (BAD, GOOD):
             result = (await one.call_tool("rehearse", {
                 "change": brief["change"], "sql": sql, "why": "trying"})).structured_content

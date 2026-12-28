@@ -70,8 +70,10 @@ class Service:
 
     async def rehearse(self, agent, change, sql, why="", drops=(), trial=False):
         mine = [e for e in self.journal() if e.get("change") == change]
-        start = next((e for e in mine if e["kind"] == "brief"), {"task": "", "tables": []})
-
+        start = next((e for e in mine if e["kind"] == "brief"), None)
+        if not start:
+            raise NotAllowed(f"There is no change {change!r}. Call `brief` first, and pass the "
+                             "change id it returns.")
         schema = self._schema()
 
         def show(report, people, clock):
