@@ -18,7 +18,7 @@ def small_config(tmp_path, **changes):
     defaults = {
         "database": SHOP, "snapshot": f"{SHOP}_snapshot", "data_dir": tmp_path,
         "warm_up": 0.6, "cool_down": 0.4, "report_seconds": 1.6, "longest_ok_wait": 0.5,
-        "connections": 30,
+        "connections": 15,  # four workers must fit in the 100 that Postgres allows by default
     }
     return Config(**(defaults | changes))
 
