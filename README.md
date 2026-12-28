@@ -20,7 +20,7 @@ On the left it had an empty memory. On the right it had read a note that Claude 
 adding a different column. Each line is one customer request, from the moment it was sent until it
 was answered. The wedge is a line of customers standing behind an `ALTER TABLE`.
 
-**[Open the recorded demo](https://ayush-syst.github.io/rehearsal/)**, nothing to install.
+**[Open the recorded demo](https://ayush-syst.github.io/rehearsal/)**, nothing to install. There are also [slides](docs/slides/rehearsal.pdf).
 
 ## How it works
 

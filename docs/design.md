@@ -65,14 +65,16 @@ OpenCode ────┘            │          └─ the real database (only 
 | `verdict.py` | Turn a report into pass or fail, with reasons |
 | `notes.py` | Turn a failed run and the passing run after it into a note |
 | `meko.py` | Talk to Meko |
+| `service.py` | The rules: what agents may do, what a reviewer may do, what may be released |
 | `server.py` | MCP tools for agents, and the web page |
+| `cli.py` | Commands for people: set up, check, release, serve |
 
 ## What passes
 
 A run fails if any of these is true:
 
 - the SQL raised an error
-- a customer waited more than one second longer than normal
+- a customer request took more than one second
 - a customer request failed
 - data was lost that the change did not say it would drop
 - a broken index was left behind
@@ -81,13 +83,12 @@ A run fails if any of these is true:
 
 | Meko | Here |
 |---|---|
-| Conversations | One per change. Each draft and its result is a turn, with the reasoning |
+| Conversations | One per change. Each draft and its result is a turn |
 | Memory | Notes waiting for approval |
 | Promotion | Approving a note moves it to collective memory |
-| Knowledge base | The team's runbook, schema guide and past incident write-ups |
+| Knowledge base | The team's documents: how the shop works and what was decided |
 | Artifacts | The full report of every run, found by its hash |
-| Traces | Which notes an agent was shown before it wrote the change |
-| Context gaps | Questions the memory could not answer become the next things to rehearse |
+| Traces | The lookups before a draft, the notes the agent had been given, and its reasons |
 
 ## Checking that it works
 

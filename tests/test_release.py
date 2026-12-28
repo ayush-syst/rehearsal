@@ -1,4 +1,4 @@
-"""L1 to L6 in SPEC.md."""
+"""The L and G lines in SPEC.md."""
 
 import pytest
 from conftest import query

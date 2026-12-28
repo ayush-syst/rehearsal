@@ -1,4 +1,4 @@
-"""M1 to M8 in SPEC.md, against a real Meko. The runs are canned so these stay quick."""
+"""The M lines in SPEC.md, against a real Meko. The runs are canned so these stay quick."""
 
 import asyncio
 import base64
@@ -138,7 +138,7 @@ async def test_m8_without_meko_the_verdict_still_comes(tmp_path):
     assert not result["passed"] and result["saved"] is False
 
 
-async def test_documents_come_back_in_a_brief(service, meko, tmp_path):
+async def test_m9_documents_come_back_in_a_brief(service, meko, tmp_path):
     doc = tmp_path / "about.md"
     doc.write_text("# Parcels\n\nThe table parcels is filled by the courier every night at two.\n")
     await meko.add_document(doc)
