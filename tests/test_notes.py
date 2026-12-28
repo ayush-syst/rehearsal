@@ -37,3 +37,19 @@ def test_a_long_draft_is_told_by_what_differs():
     note = write_note("t", [], [run(same, DUPLICATE)], run(f"{quick}\n{same}"))
     failed, _ = note.split("Worked:")
     assert "but without" in failed and quick in failed
+
+
+def test_a_long_draft_is_also_told_by_what_it_lacked():
+    same = "\n".join(f"update orders set total = total where id = {i};" for i in range(20))
+    quick = "set lock_timeout = '200ms';"
+    note = write_note("t", [], [run(f"-- first try\n{same}", DUPLICATE)], run(f"{quick}\n{same}"))
+    failed, _ = note.split("Worked:")
+    assert "-- first try" in failed and quick in failed
+
+
+def test_a_long_draft_with_the_same_lines_in_another_order_is_shown():
+    same = "\n".join(f"update orders set total = total where id = {i};" for i in range(20))
+    quick = "set lock_timeout = '200ms';"
+    note = write_note("t", [], [run(f"{same}\n{quick}", DUPLICATE)], run(f"{quick}\n{same}"))
+    failed, _ = note.split("Worked:")
+    assert "update orders" in failed and "As below" not in failed

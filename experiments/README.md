@@ -58,6 +58,9 @@ What we make of it:
 - Notes do not help where they do not apply. `delete-with-order` failed three times out of three with
   notes, and two out of three without.
 
+The rename note told its failed draft only by the lines that draft had and the good one did not. Since
+this round a note also lists the lines that were missing. We did not measure that again.
+
 It is a small experiment: one shop, one pair of agents, ten tickets that we wrote, three times each.
 
 Two sessions had already rehearsed something when the free model's limit cut them off, one of

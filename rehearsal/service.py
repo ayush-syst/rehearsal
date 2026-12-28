@@ -100,7 +100,7 @@ class Service:
             note = write_note(start["task"], start["tables"],
                               [self.report(r) for r in failed], report)
         outcome = "Passed." if verdict["passed"] else "Failed. " + " ".join(reasons)
-        if start["told"]:
+        if start.get("told"):  # a journal from before this was kept has none
             outcome += f"\n\nIt had been given {', and '.join(start['told'])}."
         artifact, saved = None, True
         try:

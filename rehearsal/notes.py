@@ -22,11 +22,12 @@ def _difference(failed, worked):
         return "\n".join(line for line in one.splitlines()
                          if line.strip() and line.strip() not in others)
 
-    if only := lines_only_in(failed, worked):
-        if len(only) < len(failed) / 2:
-            return "-- As below, but with:\n" + _short(only, 600)
+    extra, missing = lines_only_in(failed, worked), lines_only_in(worked, failed)
+    if len(extra) >= len(failed) / 2 or not (extra or missing):
         return _short(failed, 300)
-    return "-- As below, but without:\n" + _short(lines_only_in(worked, failed), 600)
+    parts = [("with", extra), ("without", missing)]
+    return "\n".join(f"-- As below, but {word}:\n{_short(lines, 600)}"
+                     for word, lines in parts if lines)
 
 
 def write_note(task, tables, failed, passed):

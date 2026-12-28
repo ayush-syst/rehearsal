@@ -222,3 +222,9 @@ async def test_m11_a_note_about_the_same_kind_of_change_elsewhere_is_found(servi
                                 ["customers"], "rename a column")
     assert any(rename in n["text"] for n in brief["notes"])
     assert len({n["id"] for n in brief["notes"]}) == len(brief["notes"])
+
+
+async def test_a_change_from_an_older_journal_can_still_be_rehearsed(service):
+    service._write("brief", change="old", agent="agent-one", task="Gift notes", tables=["orders"],
+                   notes=[], trace=None)
+    assert (await service.rehearse("agent-one", "old", GOOD, ""))["passed"]

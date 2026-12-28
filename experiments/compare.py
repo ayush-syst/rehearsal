@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import tomllib
 from pathlib import Path
@@ -126,23 +127,33 @@ def keep_first_draft(path):
     (REPORTS / path.name).write_text(json.dumps(kept, separators=(",", ":")))
 
 
+def cut_off(out):
+    """The free model's limit, if the session ended on it. After a short one it may have gone on."""
+    limits = list(re.finditer(rb'retryAfterMs[\\"]*:(\d+)', out))
+    if limits and b'"step_finish"' not in out[limits[-1].end():]:
+        return limits[-1]
+
+
 async def session(server, agent, model, ticket, work, **labels):
     folder = work / labels["arm"]
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "schema.sql").write_text((work / "schema.sql").read_text())
     seen = len(await server.journal())
     started = time.time()
-    process = await asyncio.create_subprocess_exec(
-        *command(agent, model, server.port, PROMPT.format(text=ticket["text"]), folder),
-        cwd=folder, stdin=asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-    try:
-        out, err = await asyncio.wait_for(process.communicate(), 600)
-    except TimeoutError:
-        process.kill()
-        out, err = b"", b"stopped after 10 minutes"
-        await process.wait()
-    limit = re.search(rb'retryAfterMs[\\"]*:(\d+)', out)
+    with tempfile.TemporaryFile() as said:  # a file, so what a stopped agent said is kept too
+        process = await asyncio.create_subprocess_exec(
+            *command(agent, model, server.port, PROMPT.format(text=ticket["text"]), folder),
+            cwd=folder, stdin=asyncio.subprocess.DEVNULL,
+            stdout=said, stderr=asyncio.subprocess.PIPE)
+        try:
+            _, err = await asyncio.wait_for(process.communicate(), 600)
+        except TimeoutError:
+            process.kill()
+            err = b"stopped after 10 minutes"
+            await process.wait()
+        said.seek(0)
+        out = said.read()
+    limit = cut_off(out)
     if limit:
         # The model's free allowance ran out, now or halfway. Wait for it and do this one again.
         pause = int(limit.group(1)) / 1000 + 60
