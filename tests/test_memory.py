@@ -117,6 +117,16 @@ async def test_m6_and_m7_reports_and_reasoning_are_kept(service, meko):
     turns = json.dumps(talk["messages"])
     assert "A nullable column needs no rewrite." in turns
     assert "Give up quickly, try again." in turns
+    assert "had been given" not in turns
+
+    [note] = await service.waiting()
+    await service.approve(note["id"], service.reviewer_key)
+    change = (await service.brief("agent-two", "Add a delivery window", ["orders"]))["change"]
+    await service.rehearse("agent-two", change, GOOD, "")
+    talk = await meko.call("conversation_get", conversation_id=change, agent_id="agent-two",
+                           include_messages=True)
+    said = json.dumps(talk["messages"])
+    assert "It had been given a note by agent-one (orders: Let customers leave a gift note)" in said
 
 
 async def test_m8_without_meko_the_verdict_still_comes(tmp_path):

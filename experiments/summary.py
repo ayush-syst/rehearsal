@@ -1,7 +1,7 @@
 """Print what compare.py measured.
 
     python experiments/summary.py                 tables for the README
-    python experiments/summary.py --site FOLDER   the same for results.html
+    python experiments/summary.py --site FOLDER   the same as a page, next to an exported one
 """
 
 import json
@@ -106,6 +106,7 @@ def write_site(folder):
     shutil.copytree(REPORTS, folder / "results", dirs_exist_ok=True)
     shutil.copy(HERE / "results.html", folder)
     (folder / "results" / "summary.json").write_text(json.dumps({"groups": groups}))
+    (folder / "api" / "live").write_text(json.dumps({"recorded": True, "results": "results.html"}))
 
 
 def main():

@@ -65,7 +65,8 @@ class Service:
         except MekoError:
             memory = "off"
         self._write("brief", change=change, agent=agent, task=task, tables=tables,
-                    notes=[n["id"] for n in notes], trace=trace)
+                    notes=[n["id"] for n in notes], trace=trace,
+                    told=[f"a note by {n['by']} ({n['text'].partition(chr(10))[0]})" for n in notes])
         return {"change": change, "notes": notes, "documents": passages, "memory": memory}
 
     async def rehearse(self, agent, change, sql, why="", drops=(), trial=False):
@@ -98,11 +99,12 @@ class Service:
         if verdict["passed"] and not trial and failed and not any(e["note"] for e in runs):
             note = write_note(start["task"], start["tables"],
                               [self.report(r) for r in failed], report)
+        outcome = "Passed." if verdict["passed"] else "Failed. " + " ".join(reasons)
+        if start["told"]:
+            outcome += f"\n\nIt had been given {', and '.join(start['told'])}."
         artifact, saved = None, True
         try:
-            artifact = await self.memory.save_draft(
-                agent, change, report, body,
-                "Passed." if verdict["passed"] else "Failed. " + " ".join(reasons))
+            artifact = await self.memory.save_draft(agent, change, report, body, outcome)
             if note:
                 await self.memory.save_note(
                     agent, change, note,

@@ -35,7 +35,8 @@ Why it is built this way is in [docs/design.md](docs/design.md).
 - **M4** Approving needs the reviewer's key. No agent tool can approve.
 - **M5** A rejected note is deleted and never shown.
 - **M6** Every report is stored, and its hash matches the stored bytes.
-- **M7** Every draft is a turn in the change's conversation, with the agent's reasoning.
+- **M7** Every draft is a turn in the change's conversation, with the agent's reasoning and the
+  notes it had been given.
 - **M8** If Meko is down, a rehearsal still gives its verdict and says nothing was saved.
 - **M9** Documents the team uploads come back in a brief, apart from the notes.
 - **M10** A run marked as a trial never becomes a note, and cannot be merged or released. It is

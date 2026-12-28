@@ -47,7 +47,7 @@ was answered. The wedge is a line of customers standing behind an `ALTER TABLE`.
 | Collective memory | Notes a person approved. This is what other agents get |
 | Knowledge base | The team's documents: how the shop works and what was decided |
 | Artifacts | The full report of every run, stored under its hash |
-| Decision traces | What was looked up, and what came back, before each draft |
+| Decision traces | The lookups before each draft, the notes the agent had been given, and its reasons |
 
 Agents reach Meko through Rehearsal and not directly. Each one has its own `agent_id`, so you can
 see who learned what, but no agent can promote its own memory.

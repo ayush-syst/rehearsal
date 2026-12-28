@@ -194,6 +194,9 @@ async function showLive() {
   const state = $("#state");
   if (run?.recorded) {
     state.textContent = "A recording of real runs. Press Play.";
+    chosen = changes().at(-1)?.id;  // a recording is read from its first ticket on
+    await refresh(true);
+    if (run.results) state.append(" ", el("a", { href: run.results, textContent: "Does a note help? The measurements" }));
     return 0;
   }
   state.textContent = run ? `${run.agent} is rehearsing a change now` : "";

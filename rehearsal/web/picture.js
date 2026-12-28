@@ -73,9 +73,12 @@ export class Picture {
       if (line) { g.lineWidth = 1.5; g.strokeRect(a + .75, top + .75, Math.max(1, b - a - 1.5), 10.5); }
       else g.fillRect(a, top, b - a, 12);
     };
-    const label = (text, at, top) => {
+    const label = (text, at, top, hollow) => {
       if (at === undefined || at > t) return;
-      g.fillStyle = ink.quiet; g.textAlign = "right"; g.fillText(text, x(at) - 6, top + 10);
+      const room = x(at) > g.measureText(text).width + 6;  // else it goes inside the bar
+      g.fillStyle = room || hollow ? ink.quiet : ink.rule;
+      g.textAlign = room ? "right" : "left";
+      g.fillText(text, x(at) + (room ? -6 : 6), top + 10);
     };
     const report = run.warehouse_report;
     if (report) {
@@ -84,9 +87,9 @@ export class Picture {
       if (report[0] <= t) g.fillText("warehouse report", x(report[0]) + 5, 14);
     }
     if (run.change_start !== undefined) {
-      const inLine = run.watch?.in_line ?? [];
-      lane(run.change_start, run.change_end, 22, ink.change, inLine.length > 0);
-      label("change", run.change_start, 22);
+      const hollow = run.watch?.in_line?.length > 0;
+      lane(run.change_start, run.change_end, 22, ink.change, hollow);
+      label("change", run.change_start, 22, hollow);
     }
   }
 
