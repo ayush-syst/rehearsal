@@ -7,7 +7,8 @@
 `follow` gives the second agent the "follow" tickets twice: with an empty memory, and with
 those notes. Both get the same prompt, the same tools and the same team document. Every session
 is added to results.jsonl, whatever its outcome. A session that is already there is skipped, so
-the script can be stopped and started again.
+the script can be stopped and started again. Only a session that the free model's limit cut off
+is left out. It runs again from the start.
 """
 
 import argparse

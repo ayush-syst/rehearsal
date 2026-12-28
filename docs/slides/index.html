@@ -24,12 +24,13 @@
   .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5in; margin-top: .55in; }
   .big { font-size: 62px; line-height: 1; font-weight: 650; display: block; margin-bottom: .12in; font-variant-numeric: tabular-nums; }
   canvas { height: 3.7in; }
-  .plain canvas { height: 4.5in; }
+  .plain h1 { max-width: none; }
+  .plain canvas { height: 4.1in; }
   figure p { font-weight: 650; font-size: 24px; }
   ol.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3in; margin-top: .6in; counter-reset: s; }
   ol.steps li::before { counter-increment: s; content: counter(s); font-size: 46px; font-weight: 650; line-height: 1; color: var(--waited); display: block; margin-bottom: .12in; }
   ol.steps b { display: block; font-size: 24px; margin-bottom: .05in; }
-  table { font-size: 20px; margin-top: .4in; }
+  table { font-size: 20px; margin-top: .35in; }
   th, td { padding: .11in .1in; font-size: inherit; }
   td:not(:first-child) { font-variant-numeric: tabular-nums; }
   .words td { text-align: left; vertical-align: top; }
@@ -61,12 +62,12 @@
 </section>
 
 <section class="plain">
-  <h1>One added column, tried twice on a full copy</h1>
+  <h1>Same agent, same ticket. On the right it had read one note.</h1>
   <div class="two">
     <figure><p id="bad-said"></p><canvas id="bad"></canvas></figure>
     <figure><p id="good-said"></p><canvas id="good"></canvas></figure>
   </div>
-  <p class="quiet" style="margin-top:.15in">Each line is one customer request, from sent to answered. On the left they wait behind an <code>ALTER TABLE</code>, which itself waits behind a warehouse report.</p>
+  <p class="quiet" style="margin-top:.15in">OpenCode adds a column to <code>orders</code>, on a full copy of the shop. Each line is one customer request, from sent to answered. On the left they wait behind an <code>ALTER TABLE</code>, which itself waits behind a warehouse report.</p>
 </section>
 
 <section>
@@ -95,10 +96,22 @@
 
 <section>
   <h1>What one agent learned, the other one used</h1>
-  <div class="two">
-    <div><p class="quiet">Claude Code, ticket: gift notes</p><pre id="lesson" style="margin-top:.15in"></pre></div>
-    <div><p class="quiet">OpenCode, ticket: delivery window. Its first draft, after the brief</p><pre id="used" style="margin-top:.15in"></pre><p id="used-said" style="margin-top:.2in;font-weight:650;font-size:24px"></p></div>
+  <div class="two" style="grid-template-columns:1.15fr 1fr">
+    <div><p>The note Claude Code left after adding a gift note to orders</p><pre style="margin-top:.15in">Did not work:
+SET lock_timeout = '1s';
+ALTER TABLE public.orders ADD COLUMN gift_note text;
+What happened: The change stood in line behind the
+warehouse report for 4.35 s, and every customer had to
+stand behind it. 2 of 518 customer requests waited more
+than 1 s, the longest 1.03 s.
+
+Worked:
+SET lock_timeout = '200ms';
+ALTER TABLE public.orders ADD COLUMN gift_note text;</pre></div>
+    <div><p>OpenCode's first try at the next ticket, the delivery window</p><pre id="used" style="margin-top:.15in;white-space:pre-wrap"></pre>
+    <p class="quiet" style="margin-top:.2in">Its reason</p><p id="used-why"></p></div>
   </div>
+  <p style="margin-top:.4in;font-size:25px" id="used-said"></p>
 </section>
 
 <section class="results">
@@ -128,30 +141,28 @@
 import { Picture } from "../../rehearsal/web/picture.js";
 const get = async (p) => (await fetch(p)).json();
 const $ = (q) => document.querySelector(q);
-const story = await get("story.json");
-const draw = async (id, said, run) => {
-  const r = await get(`../../site/api/runs/${run}`), c = r.verdict.customers;
-  $(said).textContent = c.waited ? `${c.waited} requests waited, up to ${c.longest_wait} s` : "Nobody waited";
+const draw = async (id, said, memory, file) => {
+  const r = await get(file), c = r.verdict.customers;
+  $(said).textContent = `${memory}: ` + (c.waited ? `${c.waited} waited, up to ${c.longest_wait} s` : "nobody waited");
   new Picture($(id).parentElement, r);
   return r;
 };
-await draw("#bad", "#bad-said", story.failed);
-await draw("#good", "#good-said", story.passed);
-$("#lesson").textContent = story.note;
-const used = await get(`../../site/api/runs/${story.used}`);
+await draw("#bad", "#bad-said", "Empty memory", "without-note.json");
+const used = await draw("#good", "#good-said", "With the note", "with-note.json");
 $("#used").textContent = used.sql;
-$("#used-said").textContent = used.verdict.passed ? "Passed the first time. No customer noticed." : used.verdict.reasons[0].text;
+$("#used-why").textContent = used.why;
+$("#used-said").textContent = `Postgres let it through on try ${used.statements.at(-1).tries}, and no customer noticed.`;
 
 const names = { "claude-code": "Claude Code", opencode: "OpenCode" };
 const { groups: [g] } = await get("../../site/results/summary.json");
 const { empty, notes } = g.related;
-$("#results-title").textContent = story.results_title;
+$("#results-title").textContent = `Without notes ${empty.unsafe} of ${empty.sessions} first tries failed. With notes, ${notes.unsafe}.`;
 for (const [label, key] of [["First tries that failed their rehearsal", "unsafe"], ["Customer requests kept waiting over 1 s", "waited"], ["Customer requests that failed", "failed"], ["Rehearsals until the change was done", "rehearsals"]]) {
   const row = document.createElement("tr");
   row.innerHTML = `<td>${label}</td>` + [empty, notes].map((a) => `<td><b>${a[key].toLocaleString("en")}</b>${key === "unsafe" ? ` of ${a.sessions}` : ""}</td>`).join("");
   $("#results").append(row);
 }
-$("#results-how").textContent = `${names[g.teacher]} learned from six tickets. ${names[g.follower]} got ${g.tickets.filter((t) => t.kind === "related").length} different tickets that touch the same weak spots, ${g.times} times in each column, with the same prompt and tools. On ${g.tickets.filter((t) => t.kind === "other").length} other tickets, failed first tries were ${g.other.empty.unsafe} of ${g.other.empty.sessions} without notes and ${g.other.notes.unsafe} of ${g.other.notes.sessions} with them. Every session is in the repository.`;
+$("#results-how").textContent = `${names[g.teacher]} worked on six tickets and left ${g.notes} notes. ${names[g.follower]} got ${g.tickets.filter((t) => t.kind === "related").length} other tickets close to those, ${g.times} times in each column, with the same prompt and tools. On ${g.tickets.filter((t) => t.kind === "other").length} other tickets, failed first tries were ${g.other.empty.unsafe} of ${g.other.empty.sessions} without notes and ${g.other.notes.unsafe} of ${g.other.notes.sessions} with them. Every session is in the repository.`;
 document.body.dataset.ready = "yes";
 </script>
 </body>

@@ -10,6 +10,7 @@ import sys
 import tomllib
 from collections import defaultdict
 from pathlib import Path
+from textwrap import shorten
 
 HERE = Path(__file__).parent
 RESULTS = HERE / "results.jsonl"
@@ -46,11 +47,13 @@ def numbers(rows):
     It counts even when the agent called it a trial, or bad first tries could hide."""
     ran = [r for r in rows if r["runs"]]
     first = [r["runs"][0] for r in ran]
+    whole = [next((d for d in r["runs"] if not d["trial"]), None) for r in ran]
     n = len(first) or 1
     return {
         "sessions": len(first),
         "no rehearsal at all": len(rows) - len(ran),
         "first try failed its rehearsal": sum(not d["passed"] for d in first),
+        "the same, trials left out": sum(bool(d) and not d["passed"] for d in whole),
         "customer requests that waited over 1 s, first tries": sum(d["waited"] for d in first),
         "customer requests that failed, first tries": sum(d["failed"] for d in first),
         "longest wait, s": max((d["longest_wait"] for d in first), default=0),
@@ -69,6 +72,10 @@ def table(title, rows):
         print(f"| {name.capitalize()} | {columns['empty'][name]:,} | {columns['notes'][name]:,} |")
 
 
+def first_reason(row):
+    return (row["runs"][0]["reasons"] or [""])[0]
+
+
 def write_site(folder):
     """results.html, its numbers, and the report of every first draft."""
     texts = {t["id"]: t["text"] for t in tomllib.loads(
@@ -82,7 +89,7 @@ def write_site(folder):
                  "times": max(r["time"] for r in mine), "tickets": [], "related": {}, "other": {}}
         for ticket in dict.fromkeys(r["ticket"] for r in mine):
             these = [r for r in mine if r["ticket"] == ticket]
-            shown = {arm: [{**r["runs"][0], "reason": (r["runs"][0]["reasons"] or [""])[0][:90]}
+            shown = {arm: [{**r["runs"][0], "reason": shorten(first_reason(r), 100, placeholder=" …")}
                            for r in these if r["arm"] == arm] for arm in ARMS}
             kind = "related" if these[0]["like"] in lessons[teacher] else "other"
             entry["tickets"].append({"text": texts[ticket], "kind": kind, **shown})
@@ -111,7 +118,7 @@ def main():
         mine = [r for r in rows if r["group"] == group]
         related = [r for r in mine if r["like"] in lessons[teacher]]
         print(f"\n## {teacher} learns, {follower} follows")
-        table("Tickets near something the first agent got wrong", related)
+        table("Tickets close to one that left a note", related)
         table("Other tickets", [r for r in mine if r not in related])
         print("\n| Ticket | Note existed | First tries, empty memory | First tries, with notes |")
         print("|---|---|---|---|")

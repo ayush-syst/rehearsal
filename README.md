@@ -13,10 +13,12 @@ long, and tries again. What it learned becomes a note in [Meko](https://github.c
 Once a person approves the note, every other agent gets it before writing its next change,
 whichever tool it runs in.
 
-![Left: 272 requests frozen behind one ALTER TABLE. Right: the same change, done safely.](docs/two-drafts.png)
+![Left: 252 customer requests stuck behind one ALTER TABLE. Right: the same ticket, nobody waits.](docs/two-drafts.png)
 
-Each line in the picture is one customer request, from the moment it was sent until it was
-answered. The wedge on the left is a line of customers standing behind an `ALTER TABLE`.
+This is OpenCode's first try at the same ticket, *"store the delivery window the customer picked"*.
+On the left it had an empty memory. On the right it had read a note that Claude Code left after
+adding a different column. Each line is one customer request, from the moment it was sent until it
+was answered. The wedge is a line of customers standing behind an `ALTER TABLE`.
 
 **[Open the recorded demo](https://ayush-syst.github.io/rehearsal/)**, nothing to install.
 
@@ -50,7 +52,29 @@ answered. The wedge on the left is a line of customers standing behind an `ALTER
 Agents reach Meko through Rehearsal and not directly. Each one has its own `agent_id`, so you can
 see who learned what, but no agent can promote its own memory.
 
-RESULTS_GO_HERE
+## Does it help?
+
+We gave Claude Code six tickets. It left three notes. Then OpenCode, running a free model, got ten
+other tickets, three times with an empty memory and three times with those notes. The prompt, the
+tools and the team's document were the same.
+
+Five of the ten were close to a ticket that had left a note, such as adding another column to
+`orders`. These are OpenCode's first tries on them, before it had seen any result:
+
+| | Empty memory | With Claude Code's notes |
+|---|---:|---:|
+| First tries that failed their rehearsal | 15 of 15 | **3 of 15** |
+| Customer requests kept waiting over 1 s | 1,372 | **0** |
+| Customer requests that failed | 53 | 35 |
+| Rehearsals until the change was done | 3.3 | **1.7** |
+
+The three that still failed were all renames. On the other five tickets the notes made little
+difference: 6 of 15 first tries failed without them and 5 of 15 with them.
+
+It is a small experiment on one demo shop, with tickets we wrote ourselves. How it was done, every
+session, and an earlier round that showed a mistake in how we looked notes up are in
+[experiments/](experiments/). The [results page](https://ayush-syst.github.io/rehearsal/results.html)
+has a picture of every first try.
 
 ## Try it
 
@@ -103,7 +127,7 @@ uv run pytest
 ```
 
 [SPEC.md](SPEC.md) lists what Rehearsal must do, and every line has a test. They run against a
-real Postgres and a real Meko, and take about a minute.
+real Postgres and a real Meko, and take about two minutes.
 
 ## Limits
 
